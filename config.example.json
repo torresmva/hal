@@ -45,6 +45,15 @@
     ]
   },
 
+  "calendar": {
+    "_readme": "Optional: let Hal read and manage a shared iCloud calendar (see README, Family calendar). collection comes from 'bun tools/calendar-setup.ts'. In each chat listed, adds happen right away; edits and deletes wait for a 'yes' texted by one of that chat's approvers.",
+    "enabled": false,
+    "collection": "",
+    "chats": [
+      { "guid": "iMessage;-;+15555550100", "approvers": ["+15555550100"] }
+    ]
+  },
+
   "network": {
     "_readme": "pushNudge: turn on only if texts to Hal often arrive minutes late (some routers drop idle connections). It briefly opens and quits the Home app when chats are quiet.",
     "pushNudge": false

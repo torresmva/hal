@@ -11,7 +11,8 @@ beforeAll(async () => { skills = await loadSkills() })
 describe('skill registry', () => {
   test('finds every skill file', () => {
     expect(skills.map(s => s.name).sort()).toEqual([
-      'add_contact', 'claude_usage', 'generate_image', 'lid_battery_proof', 'propose_update', 'render_svg', 'share_contact', 'system_status',
+      'add_contact', 'add_event', 'claude_usage', 'delete_event', 'generate_image', 'lid_battery_proof', 'list_events', 'propose_update',
+      'render_svg', 'share_contact', 'system_status', 'update_event',
     ])
   })
 
@@ -28,8 +29,8 @@ describe('skill registry', () => {
   })
 
   test('admin DMs and other chats see the right tools', () => {
-    const admin = toolsFor(skills, true).map(t => t.name)
-    const other = toolsFor(skills, false).map(t => t.name)
+    const admin = toolsFor(skills, { isAdmin: true }).map(t => t.name)
+    const other = toolsFor(skills, { isAdmin: false }).map(t => t.name)
     expect(admin).toContain('system_status')
     expect(admin).toContain('generate_image')
     expect(admin).not.toContain('propose_update')
@@ -46,6 +47,7 @@ describe('skill registry', () => {
 
   test('guide lines label where each tool works', () => {
     const lines = guideLines(skills, 'Alex').split('\n')
+    expect(lines.find(l => l.startsWith('- `list_events`'))).toContain('only in the chats set up for the family calendar')
     expect(lines).toHaveLength(skills.length)
     expect(lines.find(l => l.startsWith('- `system_status`'))).toContain("only in Alex's DM")
     expect(lines.find(l => l.startsWith('- `propose_update`'))).toContain("outside Alex's DM")
@@ -54,9 +56,10 @@ describe('skill registry', () => {
 
   test('availableTo', () => {
     const s = (scope: Skill['scope']) => ({ scope }) as Skill
-    expect([availableTo(s('everyone'), true), availableTo(s('everyone'), false)]).toEqual([true, true])
-    expect([availableTo(s('admin'), true), availableTo(s('admin'), false)]).toEqual([true, false])
-    expect([availableTo(s('others'), true), availableTo(s('others'), false)]).toEqual([false, true])
+    const a = { isAdmin: true }, o = { isAdmin: false }
+    expect([availableTo(s('everyone'), a), availableTo(s('everyone'), o)]).toEqual([true, true])
+    expect([availableTo(s('admin'), a), availableTo(s('admin'), o)]).toEqual([true, false])
+    expect([availableTo(s('others'), a), availableTo(s('others'), o)]).toEqual([false, true])
   })
 })
 

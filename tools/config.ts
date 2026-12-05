@@ -16,6 +16,10 @@ export type Config = {
   brief: { enabled: boolean; time: string; targets: BriefTarget[]; cities: City[] }
   network: { pushNudge: boolean }
   heartbeat: { hours: number[] }
+  // A shared iCloud calendar Hal can manage. collection is its CalDAV id in Hal's
+  // calendar home (bun tools/calendar-setup.ts lists them); each chat lists the
+  // handles whose "yes" approves an edit or delete there.
+  calendar: { enabled: boolean; collection: string; chats: { guid: string; approvers: string[] }[] }
 }
 
 export const HOME = process.env.HAL_HOME ?? homedir()
@@ -43,6 +47,7 @@ const DEFAULTS = {
   brief: { enabled: false, time: '07:30', targets: [], cities: [] },
   network: { pushNudge: false },
   heartbeat: { hours: [9, 13, 17, 20] },
+  calendar: { enabled: false, collection: '', chats: [] },
 }
 
 export function validateConfig(raw: unknown): Config {
@@ -62,6 +67,11 @@ export function validateConfig(raw: unknown): Config {
   if (!/^\d\d:\d\d$/.test(brief.time)) problems.push('brief.time must be HH:MM')
   const hours = c.heartbeat?.hours ?? DEFAULTS.heartbeat.hours
   if (!Array.isArray(hours) || hours.some(h => !Number.isInteger(h) || h < 0 || h > 23)) problems.push('heartbeat.hours must be whole hours 0-23')
+  const calendar = { ...DEFAULTS.calendar, ...(c.calendar ?? {}) }
+  if (calendar.enabled) {
+    if (!/^[\w-]{8,}$/.test(calendar.collection)) problems.push('calendar.collection must be a calendar id from tools/calendar-setup.ts')
+    if (!calendar.chats.length || calendar.chats.some(ch => !ch.guid || !ch.approvers?.length)) problems.push('calendar.chats needs at least one chat, each with approvers')
+  }
   if (problems.length) throw new Error(`${CONFIG_FILE}: ${problems.join('; ')}`)
   return {
     admin: { name: c.admin!.name, phone: c.admin!.phone, email: c.admin!.email?.toLowerCase() || undefined },
@@ -72,6 +82,7 @@ export function validateConfig(raw: unknown): Config {
     brief,
     network: { ...DEFAULTS.network, ...(c.network ?? {}) },
     heartbeat: { ...DEFAULTS.heartbeat, ...(c.heartbeat ?? {}) },
+    calendar,
   }
 }
 

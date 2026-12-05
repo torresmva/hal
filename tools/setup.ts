@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from 'path'
 import { CHATS_DIR, CONFIG_FILE, HAL_DIR, HOME, LOGS_DIR, MEMORY_DIR, STATE_DIR, adminHandles, dmGuid, loadConfig, validateConfig, type Config } from './config.ts'
 import { normalizeEmail, normalizePhone, writeJsonAtomic } from './lib.ts'
-import { guideLines, loadSkills } from './skills/index.ts'
+import { activeSkills, guideLines, loadSkills } from './skills/index.ts'
 import type { Skill } from './skills/types.ts'
 
 export const TEMPLATES = join(import.meta.dir, '..', 'templates')
@@ -62,7 +62,7 @@ export function defaultAccess(c: Config) {
 type Written = { path: string; action: 'wrote' | 'kept' }
 
 export async function renderAll(c: Config, bun: string): Promise<Written[]> {
-  const vars = templateVars(c, bun, await loadSkills())
+  const vars = templateVars(c, bun, activeSkills(await loadSkills(), c))
   const done: Written[] = []
   const put = (path: string, text: string, onlyIfMissing = false) => {
     if (onlyIfMissing && existsSync(path)) return done.push({ path, action: 'kept' })

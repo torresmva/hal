@@ -2,6 +2,7 @@
 // a Skill (or an array of them) and it is picked up everywhere: the MCP server lists
 // it, setup puts its guide line in Hal's prompt, and the tests check it. Chat
 // sessions are allowed the whole hal-tools server, so no permission edit is needed.
+import type { Config } from '../config.ts'
 
 export type SkillContext = {
   isAdmin: boolean // the admin's own DM (phone or email)
@@ -18,5 +19,11 @@ export type Skill = {
   // One or two sentences for Hal's prompt: when to use it and how. May use
   // {{ADMIN_NAME}} and the other setup placeholders.
   guide: string
+  // Optional: switch the skill off entirely from config (it's then not listed or in the prompt).
+  enabled?(cfg: Config): boolean
+  // Optional: narrow which chats get it beyond scope, e.g. a list of chats in config.
+  // `where` then describes those chats for the prompt.
+  available?(ctx: SkillContext, cfg: Config): boolean
+  where?: string
   run(args: Record<string, unknown>, ctx: SkillContext): string | Promise<string>
 }

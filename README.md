@@ -74,10 +74,43 @@ screen -S halbot -X quit     # restart Hal; the watchdog brings it back within a
 | `heartbeat.hours` | When each chat gets a "check in if there's something worth saying" nudge. |
 | `gmail.chats` | Chats that may use the claude.ai Gmail connector. Every send needs a texted code. |
 | `brief` | Optional morning brief: weather, calendar, headlines. Off by default. |
+| `calendar` | Optional: a shared iCloud calendar Hal can read and manage in the chats you list. |
 | `network.pushNudge` | A workaround for routers that make incoming texts arrive late. Off by default. |
 
 To find a chat's id (for `gmail` or `brief`), look in `~/hal/logs/router.log`.
 Each running chat is listed as `hal-chat-<id with _ for punctuation>`.
+
+## Family calendar (optional)
+
+Hal can read and manage a shared iCloud calendar: list what's coming up, add
+events, and change or delete them. Edits and deletes wait until a person in that
+chat texts "yes", and that check is done in code, so a web page or email can't
+talk Hal into changing the calendar.
+
+1. In Calendar on your iPhone or Mac, share the calendar with **Hal's Apple ID**,
+   with **View & Edit** access, and accept the invitation on Hal's Mac.
+2. Create an **app-specific password** for Hal's Apple ID at
+   [account.apple.com](https://account.apple.com) → Sign-In and Security →
+   App-Specific Passwords. Signing in sends a code to Hal's trusted devices or phone
+   number. Don't reset Hal's password: Messages on the Mac would need it typed in
+   on the Mac's own screen.
+3. Save the password on Hal's Mac. Chat sessions can't read this folder.
+   ```sh
+   printf '%s' 'abcd-efgh-ijkl-mnop' > ~/hal/state/icloud-app-password
+   chmod 600 ~/hal/state/icloud-app-password
+   ```
+4. Find the calendar's id:
+   ```sh
+   cd ~/hal/tools && bun calendar-setup.ts
+   ```
+5. In `config.json`, set `calendar.enabled` to `true`, set `calendar.collection` to
+   that id, and list the chats that may manage it, each with the people whose "yes"
+   counts there. Then run `./setup.sh --render` and restart Hal.
+
+Hal reads events from Calendar's database on the Mac, which needs Terminal to have
+Full Disk Access (setup asks for that anyway). Hal writes changes straight to
+iCloud. Changing or deleting a repeating event affects every occurrence, and Hal
+says so when it asks for the yes.
 
 ## Day to day
 

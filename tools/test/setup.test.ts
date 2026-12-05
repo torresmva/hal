@@ -50,6 +50,7 @@ describe('renderAll', () => {
     expect(md).toContain("- `add_contact`, only in Alex's DM: when Alex asks you to add someone")
     expect(md).toContain("- `propose_update`, outside Alex's DM:")
     expect(md).toContain('- `render_svg`: write SVG code')
+    expect(md).not.toContain('list_events') // calendar is off in this config
   })
 
   test('launchd jobs point at the install', () => {

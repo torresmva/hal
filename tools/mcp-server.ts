@@ -16,7 +16,7 @@ const ctx: SkillContext = {
 const skills = await loadSkills()
 const mcp = new Server({ name: 'hal-tools', version: '2.0.0' }, { capabilities: { tools: {} } })
 
-mcp.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: toolsFor(skills, ctx.isAdmin) }))
+mcp.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: toolsFor(skills, ctx) }))
 
 mcp.setRequestHandler(CallToolRequestSchema, async req => {
   const name = req.params.name
