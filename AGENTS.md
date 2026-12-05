@@ -21,6 +21,7 @@ Develop in a **separate clone**, not in the live `~/hal` of a running Hal.
 | `tools/router.ts`, `approvals.ts`, `monitor.ts` | Long-running programs started by `bin/hal-run.sh`. |
 | `tools/policy.ts` | Each chat's Claude Code permissions, and who approves what. |
 | `tools/calendar.ts`, `google.ts`, `leaveby.ts` | Optional features (iCloud calendar, Google lookups, "leave by" texts), used by their skills and checks. |
+| `tools/files.ts`, `watches.ts` | Per-chat file store and expense ledger (optional), and web watches, used by their skills and the `watches` check. |
 | `tools/guard.ts`, `web-guard.ts`, `gmail-guard.ts` | Hooks that block unsafe web and email calls. |
 | `templates/` | Everything rendered into `~/hal` by `tools/setup.ts` from `config.json`. |
 | `bin/` | zsh scripts run by launchd and `screen`. |

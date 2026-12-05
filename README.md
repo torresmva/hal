@@ -77,6 +77,7 @@ screen -S halbot -X quit     # restart Hal; the watchdog brings it back within a
 | `calendar` | Optional: a shared iCloud calendar Hal can read and manage in the chats you list. |
 | `google` | Optional: drive times, places ("is it open?"), and weather lookups, plus Google Weather in the brief. |
 | `leaveBy` | Optional: automatic "leave by" texts for calendar events with a location, using live traffic. |
+| `files` | Optional: a per-chat file store and expense ledger. See "File store and expenses". |
 | `network.pushNudge` | A workaround for routers that make incoming texts arrive late. Off by default. |
 
 To find a chat's id (for `gmail` or `brief`), look in `~/hal/logs/router.log`.
@@ -156,6 +157,33 @@ Searches stay within about 25 miles of home unless Hal is asked about somewhere 
 - **Health.** The monitor texts the admin about power loss, a full disk, logouts,
   stuck sessions, and messages that went unanswered. In the admin's DM, ask Hal
   for `system status` or `claude usage`.
+
+## File store and expenses
+
+With `files.enabled`, Hal keeps a file store for each chat you list (or every chat,
+if `files.chats` is empty). It's the `files/` folder inside that chat's own
+`~/hal-chats/<chat>/`, so a store is exactly as private as the conversation: what
+one person files in their DM is invisible to every other chat, and a group chat's
+store is shared by that group.
+
+- Hal files documents people send or forward, and email attachments worth keeping,
+  into folders he organizes himself (`receipts/2026`, `lease`, and so on).
+- He can list, move and rename. Deleting moves things to `files/.trash`, which
+  chat sessions can't read; only you can restore or empty it.
+- `log_expense` appends to `files/expenses/ledger.csv` and `expense_report` totals
+  it by category. The adding up is done in code, not by the model.
+
+Hal still has no shell. These are fixed tools that refuse any path outside the
+store, and the only way into a store is from that chat's own folder.
+
+## Web watches
+
+Ask Hal to "keep an eye on" a page (a price, an apartment, a ticket release) and he
+sets a watch: the page, exactly what to read off it, up to four check times a day,
+and an optional end date. The monitor wakes that chat's session at those times; Hal
+reads the page and reports the value, and the code decides whether it changed and
+keeps the history, so he only texts when something is different. Watches are per
+chat, always on, and need no setup.
 
 ## Extending Hal
 

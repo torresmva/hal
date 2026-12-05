@@ -61,6 +61,12 @@
     "chats": ["iMessage;-;+15555550100"]
   },
 
+  "files": {
+    "_readme": "Optional: a file store and expense ledger Hal keeps for a chat (receipts, leases, email attachments worth having again). Each chat's store is the files/ folder in its own private folder, so one chat never sees another's. chats lists where the tools work; leave it empty for every chat.",
+    "enabled": false,
+    "chats": ["iMessage;-;+15555550100"]
+  },
+
   "leaveBy": {
     "_readme": "Optional, needs calendar and google: every timed calendar event with a location gets a 'leave by' text in this chat minutesBefore minutes before it's time to go, using live traffic. Sent only while the chat's members are exactly these handles (not counting Hal).",
     "enabled": false,

@@ -36,7 +36,7 @@ still_mine() {
   /usr/bin/screen -ls | /usr/bin/grep -q "[[:space:]]${STY}[[:space:]]" || return 1
 }
 
-context="This session serves exactly one conversation. Its chat_id is $guid. Its private folder is $chatdir, holding notes.md, checkins.md, and images/. Admin chat: $admin."
+context="This session serves exactly one conversation. Its chat_id is $guid. Its private folder is $chatdir, holding notes.md, checkins.md, images/, and, where the file store is set up, files/. Admin chat: $admin."
 [[ "$role" == "admin" ]] && context="$context
 
 $(<"$HOME/hal/admin-prompt.md")"

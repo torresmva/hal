@@ -50,6 +50,10 @@ export function permissionsFor(slug: string, admin: boolean, c: Config = config(
       'Edit(~/hal/.claude/**)',
       'Edit(~/hal/tools/**)',
       'Edit(~/hal/bin/**)',
+      // A chat's file store (files.ts) is files/ in its own folder, which the allow
+      // above already covers. Its trash is for the admin only.
+      `Read(~/hal-chats/${slug}/files/.trash/**)`,
+      `Edit(~/hal-chats/${slug}/files/.trash/**)`,
       'Read(~/Library/Messages/**)',
       'Read(~/Library/**)',
       ...(gmail ? [] : ['mcp__claude_ai_Gmail']),

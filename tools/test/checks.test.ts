@@ -35,7 +35,7 @@ describe('check registry', () => {
   test('finds every check, sorted, with unique names', () => {
     expect(checks.map(c => c.name)).toEqual([
       'lid-screen', 'brief', 'sleep', 'boot', 'power', 'resources', 'network', 'sessions', 'messages',
-      'inbound', 'push-nudge', 'login', 'plan', 'model-fallback', 'checkins', 'leave-by', 'proof-log',
+      'inbound', 'push-nudge', 'login', 'plan', 'model-fallback', 'checkins', 'watches', 'leave-by', 'proof-log',
     ])
   })
   test('optional checks follow config', () => {

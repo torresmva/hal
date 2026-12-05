@@ -26,6 +26,9 @@ export type Config = {
   // Automatic "leave by" texts for timed calendar events that have a location, sent to
   // one chat whose members must be exactly `members`. Needs calendar and google.
   leaveBy: { enabled: boolean; minutesBefore: number; chat: string; members: string[] }
+  // A file store and expense ledger, files/ in each chat's own folder, so stores never
+  // cross between chats. chats lists where the tools work; empty means every chat.
+  files: { enabled: boolean; chats: string[] }
 }
 
 export const HOME = process.env.HAL_HOME ?? homedir()
@@ -56,6 +59,7 @@ const DEFAULTS = {
   calendar: { enabled: false, collection: '', chats: [] },
   google: { enabled: false, homeAddress: '', chats: [] },
   leaveBy: { enabled: false, minutesBefore: 15, chat: '', members: [] },
+  files: { enabled: false, chats: [] as string[] },
 }
 
 export function validateConfig(raw: unknown): Config {
@@ -88,6 +92,8 @@ export function validateConfig(raw: unknown): Config {
     if (!leaveBy.chat || !leaveBy.members.length) problems.push('leaveBy.chat and leaveBy.members are required')
     if (!(leaveBy.minutesBefore >= 0 && leaveBy.minutesBefore <= 120)) problems.push('leaveBy.minutesBefore must be 0-120')
   }
+  const files = { ...DEFAULTS.files, ...(c.files ?? {}) }
+  if (!Array.isArray(files.chats) || files.chats.some(g => typeof g !== 'string' || !g)) problems.push('files.chats must be a list of chat ids')
   if (problems.length) throw new Error(`${CONFIG_FILE}: ${problems.join('; ')}`)
   return {
     admin: { name: c.admin!.name, phone: c.admin!.phone, email: c.admin!.email?.toLowerCase() || undefined },
@@ -101,6 +107,7 @@ export function validateConfig(raw: unknown): Config {
     calendar,
     google,
     leaveBy,
+    files,
   }
 }
 
