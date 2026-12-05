@@ -1,0 +1,52 @@
+{
+  "_readme": "Copy to ~/hal/config.json (setup.sh does this for you) and edit. This is the ONE place for household settings. After editing, run ./setup.sh again (or `bun tools/setup.ts render`) and restart Hal. Keys starting with _ are ignored.",
+
+  "admin": {
+    "_readme": "The person who runs Hal. Only texts from these handles count as the admin. Phone in +countrycode form.",
+    "name": "Alex",
+    "phone": "+15555550100",
+    "email": "alex@example.com"
+  },
+
+  "bot": {
+    "_readme": "Hal's own Apple ID, signed in to Messages on this Mac. Hal ignores its own address and treats calendars shared to it as the family calendar.",
+    "appleId": "hal.bot@example.com"
+  },
+
+  "timezone": "America/New_York",
+
+  "models": {
+    "_readme": "Chats run on primary; when it runs out of usage credits the monitor switches to fallback and probes primary every 6 hours.",
+    "primary": "claude-fable-5-1",
+    "fallback": "opus"
+  },
+
+  "heartbeat": {
+    "_readme": "Local hours (0-23) when every chat gets a check-in nudge.",
+    "hours": [9, 13, 17, 20]
+  },
+
+  "gmail": {
+    "_readme": "Chats allowed to use the claude.ai Gmail connector. Every send is held until one of the approvers texts back a one-time code. Group guids look like iMessage;+;chat123..., DMs like iMessage;-;+15555550100. Find them in ~/hal/logs/router.log.",
+    "chats": [
+      { "guid": "iMessage;-;+15555550100", "approvers": ["+15555550100"] }
+    ]
+  },
+
+  "brief": {
+    "_readme": "Optional morning brief: weather for each city, today's events from calendars shared with Hal's Apple ID, headlines, a quote. Sent only to chats whose members are exactly the listed handles (Hal itself not included).",
+    "enabled": false,
+    "time": "07:30",
+    "targets": [
+      { "label": "dm", "guid": "iMessage;-;+15555550100", "members": ["+15555550100"] }
+    ],
+    "cities": [
+      { "name": "Springfield", "emoji": "🏡", "lat": 39.7817, "lon": -89.6501, "tz": "America/Chicago" }
+    ]
+  },
+
+  "network": {
+    "_readme": "pushNudge: turn on only if texts to Hal often arrive minutes late (some routers drop idle connections). It briefly opens and quits the Home app when chats are quiet.",
+    "pushNudge": false
+  }
+}

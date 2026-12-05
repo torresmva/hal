@@ -1,0 +1,298 @@
+--- a/server.ts
++++ b/server.ts
+@@ -30,6 +30,10 @@
+ import { homedir } from 'os'
+ import { join, basename, sep } from 'path'
+ 
++// Local patch: when set, this server serves exactly one conversation.
++const HAL_CHAT = process.env.HAL_CHAT_GUID ?? null
++const HAL_CHAT_DIR = process.env.HAL_CHAT_DIR ?? null
++const HAL_WATERMARK_FILE = process.env.HAL_WATERMARK_FILE ?? null
+ const STATIC = process.env.IMESSAGE_ACCESS_MODE === 'static'
+ const APPEND_SIGNATURE = process.env.IMESSAGE_APPEND_SIGNATURE !== 'false'
+ // SMS sender IDs are spoofable; iMessage is Apple-ID-authenticated. Default
+@@ -457,22 +461,49 @@
+   return true
+ }
+ 
+-function sendText(chatGuid: string, text: string): string | null {
+-  const res = spawnSync('osascript', ['-', text, chatGuid], {
+-    input: SEND_SCRIPT,
+-    encoding: 'utf8',
+-  })
++// Local patch: Messages may not expose a DM under its chat.db GUID, which fails
++// with -1728. Send DMs to the participant over iMessage, and retry groups with
++// the any; prefix.
++const DM_SEND_SCRIPT = (isFile: boolean) => `on run argv
++  ${isFile ? 'set payload to (POSIX file (item 1 of argv)) as alias' : 'set payload to item 1 of argv'}
++  tell application "Messages"
++    set svc to 1st account whose service type = iMessage
++    send payload to participant (item 2 of argv) of svc
++  end tell
++end run`
++
++function osaSend(chatGuid: string, payload: string, isFile: boolean): string | null {
++  const run = (script: string, target: string) =>
++    spawnSync('osascript', ['-', payload, target], { input: script, encoding: 'utf8' })
++  const dm = /^[^;]+;-;(.+)$/.exec(chatGuid)
++  let res
++  if (dm) {
++    res = run(DM_SEND_SCRIPT(isFile), dm[1]!)
++  } else {
++    const script = isFile ? SEND_FILE_SCRIPT : SEND_SCRIPT
++    res = run(script, chatGuid)
++    if (res.status !== 0) res = run(script, chatGuid.replace(/^[^;]+;/, 'any;'))
++  }
+   if (res.status !== 0) return res.stderr.trim() || `osascript exit ${res.status}`
++  return null
++}
++
++function sendText(chatGuid: string, text: string): string | null {
++  const err = osaSend(chatGuid, text, false)
++  if (err) return err
+   trackEcho(chatGuid, text)
+   return null
+ }
+ 
+ function sendAttachment(chatGuid: string, filePath: string): string | null {
+-  const res = spawnSync('osascript', ['-', filePath, chatGuid], {
+-    input: SEND_FILE_SCRIPT,
+-    encoding: 'utf8',
+-  })
+-  if (res.status !== 0) return res.stderr.trim() || `osascript exit ${res.status}`
++  // Local patch: Messages leaves files from other folders stuck on "waiting",
++  // so send a copy from inside its own Attachments folder.
++  const outDir = join(homedir(), 'Library', 'Messages', 'Attachments', 'hal-outgoing', randomBytes(8).toString('hex'))
++  mkdirSync(outDir, { recursive: true })
++  const copy = join(outDir, basename(filePath))
++  writeFileSync(copy, readFileSync(filePath))
++  const err = osaSend(chatGuid, copy, true)
++  if (err) return err
+   trackEcho(chatGuid, '\x00att')
+   return null
+ }
+@@ -612,6 +643,33 @@
+   },
+ )
+ 
++const SENT_FILE = HAL_WATERMARK_FILE ? HAL_WATERMARK_FILE + '.sent' : null
++const REPEAT_WINDOW_MS = 10 * 60 * 1000
++const REPEAT_MIN_LENGTH = 20 // Short replies like "lol" can legitimately repeat.
++
++function recentReplies(): { key: string; at: number }[] {
++  if (!SENT_FILE) return []
++  try {
++    const now = Date.now()
++    return (JSON.parse(readFileSync(SENT_FILE, 'utf8')) as { key: string; at: number }[]).filter(r => now - r.at < REPEAT_WINDOW_MS)
++  } catch {
++    return []
++  }
++}
++
++function isRepeatReply(chatGuid: string, text: string): boolean {
++  if (text.trim().length < REPEAT_MIN_LENGTH) return false
++  const key = chatGuid + '\x00' + echoKey(text)
++  return recentReplies().some(r => r.key === key)
++}
++
++function recordReply(chatGuid: string, text: string): void {
++  if (!SENT_FILE || text.trim().length < REPEAT_MIN_LENGTH) return
++  const list = recentReplies().slice(-20)
++  list.push({ key: chatGuid + '\x00' + echoKey(text), at: Date.now() })
++  try { writeFileSync(SENT_FILE, JSON.stringify(list)) } catch {}
++}
++
+ mcp.setRequestHandler(ListToolsRequestSchema, async () => ({
+   tools: [
+     {
+@@ -662,11 +720,21 @@
+         const text = args.text as string
+         const files = (args.files as string[] | undefined) ?? []
+ 
++        if (HAL_CHAT && chat_id !== HAL_CHAT) {
++          throw new Error('this session can only reply to its own conversation')
++        }
+         if (!allowedChatGuids().has(chat_id)) {
+           throw new Error(`chat ${chat_id} is not allowlisted — add via /imessage:access`)
+         }
+ 
+         for (const f of files) {
++          if (HAL_CHAT) {
++            const real = realpathSync(f)
++            const card = realpathSync(join(homedir(), 'hal', 'contact', 'hal.vcf'))
++            if (real !== card && !(HAL_CHAT_DIR && real.startsWith(realpathSync(HAL_CHAT_DIR) + sep))) {
++              throw new Error('this session can only send its own files')
++            }
++          }
+           assertSendable(f)
+           const st = statSync(f)
+           if (st.size > MAX_ATTACHMENT_BYTES) {
+@@ -674,6 +742,11 @@
+           }
+         }
+ 
++        // Local patch: refuse a repeat of the same reply, even across restarts.
++        const repeat = isRepeatReply(chat_id, text)
++        if (repeat) {
++          return { content: [{ type: 'text', text: 'not sent: this exact reply already went to this chat in the last 10 minutes, so do not send it again' }] }
++        }
+         const access = loadAccess()
+         const limit = Math.max(1, Math.min(access.textChunkLimit ?? MAX_CHUNK_LIMIT, MAX_CHUNK_LIMIT))
+         const mode = access.chunkMode ?? 'length'
+@@ -692,10 +765,14 @@
+           sent++
+         }
+ 
++        recordReply(chat_id, text)
+         return { content: [{ type: 'text', text: sent === 1 ? 'sent' : `sent ${sent} parts` }] }
+       }
+       case 'chat_messages': {
+-        const guid = args.chat_guid as string | undefined
++        const guid = (args.chat_guid as string | undefined) ?? HAL_CHAT ?? undefined
++        if (HAL_CHAT && guid !== HAL_CHAT) {
++          throw new Error('this session can only read its own conversation')
++        }
+         const limit = Math.min((args.limit as number) ?? 100, 500)
+         const allowed = allowedChatGuids()
+         const targets = guid == null ? [...allowed] : [guid]
+@@ -741,6 +818,7 @@
+   if (shuttingDown) return
+   shuttingDown = true
+   process.stderr.write('imessage channel: shutting down\n')
++  if (holdsLock && LOCK_FILE) rmSync(LOCK_FILE, { force: true })
+   try { db.close() } catch {}
+   process.exit(0)
+ }
+@@ -752,10 +830,51 @@
+ // --- inbound poll ------------------------------------------------------------
+ 
+ // Start at current MAX(ROWID) — only deliver what arrives after boot.
+-let watermark = qWatermark.get()?.max ?? 0
++function initialWatermark(): number {
++  if (HAL_WATERMARK_FILE) {
++    try {
++      const saved = Number(readFileSync(HAL_WATERMARK_FILE, 'utf8').trim())
++      if (Number.isFinite(saved) && saved >= 0) return saved
++    } catch {}
++  }
++  return qWatermark.get()?.max ?? 0
++}
++let watermark = initialWatermark()
+ process.stderr.write(`imessage channel: watching chat.db (watermark=${watermark})\n`)
+ 
++// Local patch: one conversation must never have two live deliverers. Only the
++// lock holder polls, and it re-reads the saved position when it takes over.
++const LOCK_FILE = HAL_WATERMARK_FILE ? HAL_WATERMARK_FILE + '.lock' : null
++let holdsLock = false
++
++function lockHolderAlive(): boolean {
++  try {
++    const pid = Number(readFileSync(LOCK_FILE!, 'utf8').trim())
++    if (!pid || pid === process.pid) return false
++    const res = spawnSync('/bin/ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
++    return res.status === 0 && res.stdout.includes('server.ts')
++  } catch {
++    return false
++  }
++}
++
++function acquireLock(): boolean {
++  if (!LOCK_FILE) return true
++  if (holdsLock) return true
++  if (lockHolderAlive()) return false
++  rmSync(LOCK_FILE, { force: true })
++  try {
++    writeFileSync(LOCK_FILE, String(process.pid), { flag: 'wx' })
++  } catch {
++    return false
++  }
++  holdsLock = true
++  watermark = initialWatermark()
++  return true
++}
++
+ function poll(): void {
++  if (!acquireLock()) return
+   let rows: Row[]
+   try {
+     rows = qPoll.all(watermark)
+@@ -767,16 +886,56 @@
+     watermark = r.rowid
+     handleInbound(r)
+   }
++  if (HAL_WATERMARK_FILE && rows.length > 0) {
++    try { writeFileSync(HAL_WATERMARK_FILE, String(watermark)) } catch {}
++  }
+ }
+ 
+-setInterval(poll, 1000).unref()
++// Give Claude a moment to register for notifications before delivering anything missed.
++setTimeout(() => setInterval(poll, 1000), HAL_CHAT ? 5000 : 0)
+ 
+ function expandTilde(p: string): string {
+   return p.startsWith('~/') ? join(homedir(), p.slice(2)) : p
+ }
+ 
++// Local patch: Claude can't read HEIC, the iPhone's default photo format. Convert
++// HEIC, HEIF, and TIFF to JPEG with macOS's sips, waiting briefly for the download.
++function readableImage(path: string): string {
++  const convert = /\.(heic|heif|tiff?)$/i.test(path)
++  if (!convert && !HAL_CHAT_DIR) return path
++  for (let i = 0; i < 30; i++) {
++    try {
++      if (statSync(path).size > 0) break
++    } catch {}
++    Bun.sleepSync(500)
++  }
++  const dir = HAL_CHAT_DIR
++    ? join(HAL_CHAT_DIR, 'images')
++    : join(homedir(), 'Library', 'Messages', 'Attachments', 'hal-converted')
++  mkdirSync(dir, { recursive: true })
++  const id = randomBytes(8).toString('hex')
++  if (!convert) {
++    const copy = join(dir, id + '-' + basename(path))
++    try {
++      writeFileSync(copy, readFileSync(path))
++      return copy
++    } catch (err) {
++      process.stderr.write('imessage channel: image copy failed: ' + err + '\n')
++      return path
++    }
++  }
++  const out = join(dir, id + '.jpg')
++  const res = spawnSync('/usr/bin/sips', ['-s', 'format', 'jpeg', '-Z', '1600', path, '--out', out], { encoding: 'utf8' })
++  if (res.status !== 0) {
++    process.stderr.write('imessage channel: image conversion failed for ' + path + ': ' + res.stderr + '\n')
++    return path
++  }
++  return out
++}
++
+ function handleInbound(r: Row): void {
+   if (!r.chat_guid) return
++  if (HAL_CHAT && r.chat_guid !== HAL_CHAT) return
+   if (!ALLOW_SMS && r.service !== 'iMessage') return
+ 
+   // style 45 = DM, 43 = group. Drop unknowns rather than risk routing a
+@@ -788,6 +947,12 @@
+   const isGroup = r.chat_style === 43
+ 
+   const text = messageText(r)
++  // Local patch: "admin" texts from the admin's number reach only the admin session.
++  const adminRoute = process.env.HAL_ADMIN_ROUTE
++  if (adminRoute) {
++    const isAdminText = !isGroup && r.handle_id === process.env.HAL_ADMIN_HANDLE && /^\s*admin\b/i.test(text)
++    if (adminRoute === 'only' ? !isAdminText : isAdminText) return
++  }
+   const hasAttachments = r.cache_has_attachments === 1
+   // trim() catches tapbacks/receipts synced from other devices — those land
+   // as whitespace-only rows.
+@@ -851,7 +1016,7 @@
+     for (const att of qAttachments.all(r.rowid)) {
+       if (!att.filename) continue
+       if (att.mime_type && !att.mime_type.startsWith('image/')) continue
+-      imagePaths.push(expandTilde(att.filename))
++      imagePaths.push(readableImage(expandTilde(att.filename)))
+     }
+   }
+ 

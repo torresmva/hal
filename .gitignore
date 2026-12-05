@@ -1,0 +1,20 @@
+# Personal settings and everything generated from them (setup.sh writes these)
+/config.json
+/CLAUDE.md
+/admin-prompt.md
+/.mcp.json
+/.claude/
+/contact/
+
+# Hal's runtime data: memory, state, logs
+/memory/
+/state/
+/logs/
+
+# Dependencies and the downloaded picture model
+node_modules/
+/imagegen/model/
+
+.DS_Store
+*.orig
+*.part

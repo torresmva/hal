@@ -1,0 +1,65 @@
+{
+  "enabledMcpjsonServers": [
+    "hal-contacts"
+  ],
+  "autoMemoryEnabled": false,
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "mcp__plugin_imessage_imessage__reply",
+      "mcp__plugin_imessage_imessage__chat_messages",
+      "mcp__hal-contacts__add_contact",
+      "mcp__hal-contacts__share_contact",
+      "mcp__hal-contacts__propose_update",
+      "mcp__hal-contacts__generate_image",
+      "mcp__hal-contacts__render_svg",
+      "mcp__hal-contacts__system_status",
+      "mcp__hal-contacts__claude_usage",
+      "mcp__hal-contacts__lid_battery_proof",
+      "WebSearch",
+      "WebFetch",
+      "Read(~/hal/memory/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "WebFetch|WebSearch|mcp__claude-in-chrome__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{BUN}} run {{HAL_DIR}}/tools/web-guard.ts",
+            "timeout": 20
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__claude_ai_Gmail__(send_message|reply|forward)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{BUN}} run {{HAL_DIR}}/tools/gmail-guard.ts",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__claude_ai_Gmail__download_gmail_attachment",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{BUN}} run {{HAL_DIR}}/tools/gmail-download.ts",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "{{HAL_DIR}}/bin/hal-statusline.sh",
+    "refreshInterval": 60
+  }
+}
