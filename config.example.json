@@ -54,6 +54,21 @@
     ]
   },
 
+  "google": {
+    "_readme": "Optional Google lookups (README: Google): drive times, places, weather, and Google Weather in the brief. Key goes in ~/hal/state/google-api-key. homeAddress is the default starting point and is never shown in chats. chats lists where the lookup tools work.",
+    "enabled": false,
+    "homeAddress": "1 Example St, Springfield, IL 62701",
+    "chats": ["iMessage;-;+15555550100"]
+  },
+
+  "leaveBy": {
+    "_readme": "Optional, needs calendar and google: every timed calendar event with a location gets a 'leave by' text in this chat minutesBefore minutes before it's time to go, using live traffic. Sent only while the chat's members are exactly these handles (not counting Hal).",
+    "enabled": false,
+    "minutesBefore": 15,
+    "chat": "iMessage;-;+15555550100",
+    "members": ["+15555550100"]
+  },
+
   "network": {
     "_readme": "pushNudge: turn on only if texts to Hal often arrive minutes late (some routers drop idle connections). It briefly opens and quits the Home app when chats are quiet.",
     "pushNudge": false

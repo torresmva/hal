@@ -25,7 +25,8 @@ export async function loadChecks(dir = import.meta.dir): Promise<Check[]> {
 export function runChecks(checks: Check[], ctx: MonitorContext): void {
   for (const check of checks) {
     try {
-      check.run(ctx)
+      const result = check.run(ctx)
+      if (result instanceof Promise) result.catch(err => ctx.log(`check ${check.name} failed: ${err}`))
     } catch (err) {
       ctx.log(`check ${check.name} failed: ${err}`)
     }

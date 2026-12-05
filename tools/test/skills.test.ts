@@ -11,8 +11,8 @@ beforeAll(async () => { skills = await loadSkills() })
 describe('skill registry', () => {
   test('finds every skill file', () => {
     expect(skills.map(s => s.name).sort()).toEqual([
-      'add_contact', 'add_event', 'claude_usage', 'delete_event', 'generate_image', 'lid_battery_proof', 'list_events', 'propose_update',
-      'render_svg', 'share_contact', 'system_status', 'update_event',
+      'add_contact', 'add_event', 'claude_usage', 'delete_event', 'find_place', 'generate_image', 'lid_battery_proof', 'list_events',
+      'propose_update', 'remind_to_leave', 'render_svg', 'share_contact', 'system_status', 'travel_time', 'update_event', 'weather',
     ])
   })
 

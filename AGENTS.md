@@ -20,6 +20,7 @@ Develop in a **separate clone**, not in the live `~/hal` of a running Hal.
 | `tools/checks/*.ts` | Background checks the monitor runs every 30 s, one file each. |
 | `tools/router.ts`, `approvals.ts`, `monitor.ts` | Long-running programs started by `bin/hal-run.sh`. |
 | `tools/policy.ts` | Each chat's Claude Code permissions, and who approves what. |
+| `tools/calendar.ts`, `google.ts`, `leaveby.ts` | Optional features (iCloud calendar, Google lookups, "leave by" texts), used by their skills and checks. |
 | `tools/guard.ts`, `web-guard.ts`, `gmail-guard.ts` | Hooks that block unsafe web and email calls. |
 | `templates/` | Everything rendered into `~/hal` by `tools/setup.ts` from `config.json`. |
 | `bin/` | zsh scripts run by launchd and `screen`. |

@@ -17,6 +17,7 @@ import { clean, occursOn, parseIcs, parseWhen, parts, setTimezone, unescape, wal
 import { sendText, sendToChat } from './lib'
 import { sameMembers } from './policy'
 import { QUOTES } from './quotes'
+import { currentWeather, dailyForecast, weatherEmoji } from './google'
 
 const cfg = config()
 const ET = cfg.timezone
@@ -133,7 +134,35 @@ const TEMP: [number, string[]][] = [
 const bucket = (table: [number, string[]][], n: number, seed: number) => pick(table.find(([min]) => n >= min)![1], seed)
 
 type Weather = { name: string; line: string }
+
+// Google Weather when config.google is on, Open-Meteo otherwise or if Google fails.
 async function weather(c: (typeof CITIES)[number], seed: number): Promise<Weather> {
+  if (cfg.google.enabled) {
+    try {
+      return await googleWeather(c, seed)
+    } catch (err) {
+      log(`Google weather for ${c.name} failed, using Open-Meteo: ${err}`)
+    }
+  }
+  return openMeteoWeather(c, seed)
+}
+
+const rainLine = (rain: number) =>
+  rain >= 60 ? `${rain}% chance of rain, so yes, umbrella.` : rain >= 30 ? `${rain}% chance of rain.` : rain >= 15 ? `Small chance of rain (${rain}%).` : 'Rain is not invited.'
+
+async function googleWeather(c: (typeof CITIES)[number], seed: number): Promise<Weather> {
+  const ll = { lat: c.lat, lng: c.lon }
+  const [cur, days] = await Promise.all([currentWeather(ll), dailyForecast(ll, 1)])
+  const day = days[0]
+  if (cur.temp === undefined || !day || day.high === undefined) throw new Error('incomplete answer')
+  const r = (n: number) => Math.round(n)
+  const feels = Math.abs(cur.feels - cur.temp) >= 3 ? ` (feels like ${r(cur.feels)})` : ''
+  const now = `${r(cur.temp)}°${feels} and ${cur.text.toLowerCase()}, ${bucket(HUMID, cur.humidity, seed)} at ${cur.humidity}% humidity.`
+  const later = `High ${r(day.high)}, low ${r(day.low)}, ${bucket(TEMP, day.high, seed + 1)} and ${day.text.toLowerCase()} later. ${rainLine(day.rain)}`
+  return { name: c.name, line: `${c.emoji} ${c.name} ${weatherEmoji(cur.condition)}\n${now} ${later}` }
+}
+
+async function openMeteoWeather(c: (typeof CITIES)[number], seed: number): Promise<Weather> {
   const q = new URLSearchParams({
     latitude: String(c.lat), longitude: String(c.lon), timezone: c.tz, forecast_days: '1', temperature_unit: 'fahrenheit',
     current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code',

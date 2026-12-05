@@ -20,6 +20,12 @@ export type Config = {
   // calendar home (bun tools/calendar-setup.ts lists them); each chat lists the
   // handles whose "yes" approves an edit or delete there.
   calendar: { enabled: boolean; collection: string; chats: { guid: string; approvers: string[] }[] }
+  // Google Maps Platform (Routes, Places, Weather) with a key in ~/hal/state/google-api-key.
+  // homeAddress is the default starting point; chats are where the lookup tools work.
+  google: { enabled: boolean; homeAddress: string; chats: string[] }
+  // Automatic "leave by" texts for timed calendar events that have a location, sent to
+  // one chat whose members must be exactly `members`. Needs calendar and google.
+  leaveBy: { enabled: boolean; minutesBefore: number; chat: string; members: string[] }
 }
 
 export const HOME = process.env.HAL_HOME ?? homedir()
@@ -48,6 +54,8 @@ const DEFAULTS = {
   network: { pushNudge: false },
   heartbeat: { hours: [9, 13, 17, 20] },
   calendar: { enabled: false, collection: '', chats: [] },
+  google: { enabled: false, homeAddress: '', chats: [] },
+  leaveBy: { enabled: false, minutesBefore: 15, chat: '', members: [] },
 }
 
 export function validateConfig(raw: unknown): Config {
@@ -72,6 +80,14 @@ export function validateConfig(raw: unknown): Config {
     if (!/^[\w-]{8,}$/.test(calendar.collection)) problems.push('calendar.collection must be a calendar id from tools/calendar-setup.ts')
     if (!calendar.chats.length || calendar.chats.some(ch => !ch.guid || !ch.approvers?.length)) problems.push('calendar.chats needs at least one chat, each with approvers')
   }
+  const google = { ...DEFAULTS.google, ...(c.google ?? {}) }
+  if (google.enabled && !google.homeAddress.trim()) problems.push('google.homeAddress is required when google is enabled')
+  const leaveBy = { ...DEFAULTS.leaveBy, ...(c.leaveBy ?? {}) }
+  if (leaveBy.enabled) {
+    if (!google.enabled || !calendar.enabled) problems.push('leaveBy needs both calendar and google enabled')
+    if (!leaveBy.chat || !leaveBy.members.length) problems.push('leaveBy.chat and leaveBy.members are required')
+    if (!(leaveBy.minutesBefore >= 0 && leaveBy.minutesBefore <= 120)) problems.push('leaveBy.minutesBefore must be 0-120')
+  }
   if (problems.length) throw new Error(`${CONFIG_FILE}: ${problems.join('; ')}`)
   return {
     admin: { name: c.admin!.name, phone: c.admin!.phone, email: c.admin!.email?.toLowerCase() || undefined },
@@ -83,6 +99,8 @@ export function validateConfig(raw: unknown): Config {
     network: { ...DEFAULTS.network, ...(c.network ?? {}) },
     heartbeat: { ...DEFAULTS.heartbeat, ...(c.heartbeat ?? {}) },
     calendar,
+    google,
+    leaveBy,
   }
 }
 

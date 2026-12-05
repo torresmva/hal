@@ -35,7 +35,7 @@ describe('check registry', () => {
   test('finds every check, sorted, with unique names', () => {
     expect(checks.map(c => c.name)).toEqual([
       'lid-screen', 'brief', 'sleep', 'boot', 'power', 'resources', 'network', 'sessions', 'messages',
-      'inbound', 'push-nudge', 'login', 'plan', 'model-fallback', 'checkins', 'proof-log',
+      'inbound', 'push-nudge', 'login', 'plan', 'model-fallback', 'checkins', 'leave-by', 'proof-log',
     ])
   })
   test('optional checks follow config', () => {
@@ -56,6 +56,14 @@ describe('check registry', () => {
     ], ctx)
     expect(ran).toEqual(['a', 'c'])
     expect(logs).toEqual(['check boom failed: Error: kaboom'])
+  })
+  test('a failing async check is logged too', async () => {
+    const logs: string[] = []
+    const { ctx } = fakeCtx(AC)
+    ctx.log = l => logs.push(l)
+    runChecks([{ name: 'slow', order: 1, run: async () => { throw new Error('offline') } }], ctx)
+    await Bun.sleep(5)
+    expect(logs).toEqual(['check slow failed: Error: offline'])
   })
 })
 

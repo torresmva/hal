@@ -70,7 +70,7 @@ const fmtTime = (d: Date) => d.toLocaleTimeString('en-US', { timeZone: tz(), hou
 
 // ---- reading (Calendar.app's database) -----------------------------------------------------
 
-export type Occurrence = { uid: string; title: string; start: Date; end: Date; allDay: boolean; location: string; notes: string; repeats: boolean }
+export type Occurrence = { uid: string; title: string; start: Date; end: Date; allDay: boolean; location: string; notes: string; repeats: boolean; address?: string; lat?: number; lng?: number }
 
 function withCalendarDb<T>(work: (db: Database) => T): T {
   if (!existsSync(CAL_DB)) throw new Error('Calendar database not found on this Mac (has Calendar been opened, and does Terminal have Full Disk Access?)')
@@ -84,7 +84,7 @@ function withCalendarDb<T>(work: (db: Database) => T): T {
   }
 }
 
-function occurrences(fromDay: Date, toDayExclusive: Date): Occurrence[] {
+export function occurrences(fromDay: Date, toDayExclusive: Date): Occurrence[] {
   const collection = config().calendar.collection
   return withCalendarDb(db => {
     // Calendar.app stores each iCloud calendar's CalDAV path in external_id.
@@ -92,9 +92,10 @@ function occurrences(fromDay: Date, toDayExclusive: Date): Occurrence[] {
     if (!cal) throw new Error('the shared calendar is not on this Mac yet (was it unshared, or has Calendar not synced it?)')
     const hasLocation = db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='Location'").get()?.n
     const rows = db
-      .query<{ occ: number; start: number; end: number | null; all_day: number; summary: string | null; uid: string; rec: number; notes: string | null; loc: string | null }, [number, number, number]>(
+      .query<{ occ: number; start: number; end: number | null; all_day: number; summary: string | null; uid: string; rec: number; notes: string | null; loc: string | null; addr: string | null; lat: number | null; lng: number | null }, [number, number, number]>(
         `SELECT o.occurrence_date AS occ, i.start_date AS start, i.end_date AS end, i.all_day, i.summary, i.unique_identifier AS uid,
-                i.has_recurrences AS rec, i.description AS notes, ${hasLocation ? 'l.title' : 'NULL'} AS loc
+                i.has_recurrences AS rec, i.description AS notes, ${hasLocation ? 'l.title' : 'NULL'} AS loc, ${hasLocation ? 'l.address' : 'NULL'} AS addr,
+                ${hasLocation ? 'l.latitude' : 'NULL'} AS lat, ${hasLocation ? 'l.longitude' : 'NULL'} AS lng
          FROM OccurrenceCache o JOIN CalendarItem i ON i.ROWID = o.event_id
          ${hasLocation ? 'LEFT JOIN Location l ON l.ROWID = i.location_id' : ''}
          WHERE o.calendar_id = ? AND o.day >= ? AND o.day < ? AND i.hidden = 0 AND (i.status IS NULL OR i.status != 3)
@@ -111,7 +112,7 @@ function occurrences(fromDay: Date, toDayExclusive: Date): Occurrence[] {
       const key = `${r.uid}@${start.getTime()}`
       if (seen.has(key)) continue
       seen.add(key)
-      out.push({ uid: r.uid, title: (r.summary ?? '(untitled)').slice(0, 200), start, end, allDay: r.all_day === 1, location: (r.loc ?? '').slice(0, 200), notes: (r.notes ?? '').replace(/\s+/g, ' ').slice(0, 200), repeats: r.rec === 1 })
+      out.push({ uid: r.uid, title: (r.summary ?? '(untitled)').slice(0, 200), start, end, allDay: r.all_day === 1, location: (r.loc ?? '').slice(0, 200), notes: (r.notes ?? '').replace(/\s+/g, ' ').slice(0, 200), repeats: r.rec === 1, address: r.addr?.trim() || undefined, lat: r.lat ?? undefined, lng: r.lng ?? undefined })
     }
     return out
   })

@@ -30,5 +30,7 @@ export type Check = {
   order: number // lower runs first within a tick
   intervalMs?: number // run on its own timer instead of the 30 s tick
   enabled?(cfg: Config): boolean
-  run(ctx: MonitorContext): void
+  // May be async (network lookups); errors are logged either way. Async checks
+  // must guard against overlapping themselves.
+  run(ctx: MonitorContext): void | Promise<void>
 }

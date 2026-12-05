@@ -75,6 +75,8 @@ screen -S halbot -X quit     # restart Hal; the watchdog brings it back within a
 | `gmail.chats` | Chats that may use the claude.ai Gmail connector. Every send needs a texted code. |
 | `brief` | Optional morning brief: weather, calendar, headlines. Off by default. |
 | `calendar` | Optional: a shared iCloud calendar Hal can read and manage in the chats you list. |
+| `google` | Optional: drive times, places ("is it open?"), and weather lookups, plus Google Weather in the brief. |
+| `leaveBy` | Optional: automatic "leave by" texts for calendar events with a location, using live traffic. |
 | `network.pushNudge` | A workaround for routers that make incoming texts arrive late. Off by default. |
 
 To find a chat's id (for `gmail` or `brief`), look in `~/hal/logs/router.log`.
@@ -111,6 +113,35 @@ Hal reads events from Calendar's database on the Mac, which needs Terminal to ha
 Full Disk Access (setup asks for that anyway). Hal writes changes straight to
 iCloud. Changing or deleting a repeating event affects every occurrence, and Hal
 says so when it asks for the yes.
+
+## Google: drive times, places, weather (optional)
+
+With a Google Maps Platform key, Hal can:
+- answer "how long to get to…" and "when should I leave…" with live traffic;
+- set "remind me when to leave" heads-ups;
+- look up businesses: open now, hours, phone, rating;
+- check the weather, and use Google Weather in the morning brief.
+
+With the family calendar on as well, `leaveBy` texts a heads-up before every timed
+event that has a location.
+
+1. At [console.cloud.google.com](https://console.cloud.google.com), create a project
+   and attach billing. Each API has a free monthly allowance; set a budget alert
+   anyway.
+2. Under **APIs & Services → Library**, enable **Routes API**, **Places API (New)**
+   and **Weather API**.
+3. Under **APIs & Services → Credentials**, create an API key. Restrict it to those
+   three APIs.
+4. Save the key on Hal's Mac. Chat sessions can't read this folder.
+   ```sh
+   printf '%s' 'YOUR-KEY' > ~/hal/state/google-api-key
+   chmod 600 ~/hal/state/google-api-key
+   ```
+5. In `config.json`, fill in `google` (home address and the chats that get the
+   tools) and, optionally, `leaveBy`. Then run `./setup.sh --render` and restart Hal.
+
+Every lookup sends the places involved (including home, for drive times) to Google.
+Searches stay within about 25 miles of home unless Hal is asked about somewhere else.
 
 ## Day to day
 
