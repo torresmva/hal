@@ -15,6 +15,12 @@
     ]
   },
   "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "{{HAL_DIR}}/bin/hal-typing.sh prompt", "timeout": 5 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "{{HAL_DIR}}/bin/hal-typing.sh stop", "timeout": 5 }] }
+    ],
     "PreToolUse": [
       {
         "matcher": "WebFetch|WebSearch|mcp__claude-in-chrome__.*",
@@ -35,7 +41,9 @@
             "timeout": 30
           }
         ]
-      }
+      },
+      { "hooks": [{ "type": "command", "command": "{{HAL_DIR}}/bin/hal-typing.sh touch", "timeout": 5 }] },
+      { "matcher": "mcp__plugin_imessage_imessage__reply", "hooks": [{ "type": "command", "command": "{{HAL_DIR}}/bin/hal-typing.sh stop", "timeout": 5 }] }
     ],
     "PostToolUse": [
       {

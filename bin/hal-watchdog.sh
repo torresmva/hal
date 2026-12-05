@@ -3,5 +3,6 @@
 if ! /usr/bin/screen -ls | /usr/bin/grep -q '\.halbot[[:space:]]'; then
   /usr/bin/open -a Terminal "$HOME/hal/bin/hal-start.command"
 fi
-/usr/bin/pgrep -xq Messages || /usr/bin/open -gj -a Messages
+# Keeps Messages running (with the typing helper loaded, when that is turned on).
+"$HOME/hal/bin/hal-messages.sh"
 exit 0

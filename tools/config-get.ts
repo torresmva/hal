@@ -5,12 +5,15 @@
 //   bun config-get.ts heartbeat.hours     -> 9 13 17 20   (arrays: space-separated)
 //   bun config-get.ts transcripts         -> Claude Code's transcript folder for ~/hal
 //   bun config-get.ts model <chat slug>   -> the model that chat should start on now
-import { config, TRANSCRIPTS_DIR } from './config.ts'
+//   bun config-get.ts typing <chat guid>  -> 1 if Hal shows the typing indicator there, else 0
+import { config, TRANSCRIPTS_DIR, typingIn } from './config.ts'
 import { effectiveModel } from './models.ts'
 
 const key = process.argv[2] ?? ''
 if (key === 'transcripts') {
   console.log(TRANSCRIPTS_DIR)
+} else if (key === 'typing') {
+  console.log(typingIn(process.argv[3] ?? '') ? 1 : 0)
 } else if (key === 'model') {
   console.log(effectiveModel(process.argv[3] ?? ''))
 } else {

@@ -69,6 +69,11 @@
     "chats": ["iMessage;-;+15555550100"]
   },
 
+  "typing": {
+    "_readme": "Optional, and only for a Mac that does nothing but run Hal: show the typing dots while Hal works on a text (README: Typing indicator). It needs System Integrity Protection and library validation turned off, so leave it off otherwise. It shows in one-to-one chats; Messages doesn't send typing in group chats.",
+    "enabled": false
+  },
+
   "leaveBy": {
     "_readme": "Optional, needs calendar and google: every timed calendar event with a location gets a 'leave by' text in this chat minutesBefore minutes before it's time to go, using live traffic. Sent only while the chat's members are exactly these handles (not counting Hal).",
     "enabled": false,

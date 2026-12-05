@@ -19,6 +19,8 @@ cd "$HOME/hal" || exit 1
 cfg() { bun "$HOME/hal/tools/config-get.ts" "$@"; }
 transcripts=$(cfg transcripts)
 cfg model "$slug" > /dev/null || exit 1
+# 1 where config.typing has Hal show the typing indicator; bin/hal-typing.sh reads it.
+export HAL_TYPING=$(cfg typing "$guid" 2>/dev/null)
 trap 'exit 0' HUP TERM
 
 # Exactly one loop per conversation: a newer loop replaces any older one, and a
