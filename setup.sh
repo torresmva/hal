@@ -78,8 +78,17 @@ fi
 [[ -f "$plugin_dir/server.ts" ]] || die "iMessage plugin not found after install."
 ok "installed at ${plugin_dir/$HOME/~}"
 # Hal's patch makes each chat session serve exactly one conversation, dedupes
-# repeated replies, converts iPhone photos, and fixes sending to DMs.
-if grep -q 'Local patch' "$plugin_dir/server.ts"; then
+# repeated replies, converts iPhone photos, saves other files people send, passes
+# on tapbacks on Hal's own messages, and fixes sending to DMs.
+# An earlier version of the patch is replaced: go back to Anthropic's file first.
+if grep -q 'Local patch' "$plugin_dir/server.ts" && ! grep -q 'function savedFile' "$plugin_dir/server.ts"; then
+  if [[ -f "$plugin_dir/server.ts.orig" ]]; then
+    cp "$plugin_dir/server.ts.orig" "$plugin_dir/server.ts"
+  else
+    die "The iMessage plugin has an older Hal patch and no saved original. Reinstall it (claude plugin uninstall imessage@claude-plugins-official, then rerun this)."
+  fi
+fi
+if grep -q 'function savedFile' "$plugin_dir/server.ts"; then
   ok "already patched"
 elif (cd "$plugin_dir" && patch -p1 --dry-run -s < "$HAL/patches/imessage-plugin.patch" >/dev/null); then
   cp "$plugin_dir/server.ts" "$plugin_dir/server.ts.orig"

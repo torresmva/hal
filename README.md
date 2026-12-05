@@ -345,4 +345,6 @@ arrive late.
 
 The picture model (SD-Turbo) is under Stability AI's non-commercial community
 license, and setup downloads it only if you agree. The iMessage plugin is
-Anthropic's. `patches/imessage-plugin.patch` modifies it locally.
+Anthropic's. `patches/imessage-plugin.patch` modifies it locally: one conversation
+per session, no repeated replies, iPhone photos converted, other files people send
+saved to the chat's `downloads/`, and tapbacks on Hal's own messages passed on.

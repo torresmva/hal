@@ -56,6 +56,12 @@ describe('the session hook', () => {
     expect(run('stop').exitCode).toBe(0)
   })
 
+  test('a tapback on one of his messages is marked read but starts no dots', () => {
+    run('prompt', JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: '<channel source="plugin:imessage:imessage" chat_id="x" reaction="love" reaction_to="G">(reaction)</channel>' }))
+    expect(existsSync(marker)).toBe(false)
+    expect(readdirSync(join(dir, '..', 'commands'))).toEqual(['read-iMessage____15555550100.json'])
+  })
+
   test('heartbeats and scheduled checks typed into the session do not', () => {
     run('prompt', JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'Scheduled task check, Saturday. Due now in checkins.md: [daily 09:00].' }))
     expect(existsSync(marker)).toBe(false)

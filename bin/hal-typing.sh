@@ -13,8 +13,11 @@ case "${1:-}" in
   prompt)
     # Only a real text starts the dots. Heartbeats and scheduled checks are typed
     # into the session and often end with nothing to say.
-    if /usr/bin/head -c 4000 | /usr/bin/grep -q '<channel source=\\"plugin:imessage'; then
-      [[ -d "$dir" ]] && print -rn -- "$HAL_CHAT_GUID" > "$marker"
+    input=$(/usr/bin/head -c 4000)
+    if [[ "$input" == *'<channel source=\"plugin:imessage'* ]]; then
+      # A tapback on one of Hal's messages arrives the same way but rarely gets an
+      # answer, so it doesn't start the dots.
+      [[ -d "$dir" && "$input" != *' reaction=\"'* ]] && print -rn -- "$HAL_CHAT_GUID" > "$marker"
       # And the text shows as read, the way it would when a person opens it. The
       # guid goes into JSON as is, so only ones made of plain characters qualify.
       if [[ -d "$cmddir" && "$HAL_CHAT_GUID" =~ '^[A-Za-z0-9;+@._-]+$' ]]; then

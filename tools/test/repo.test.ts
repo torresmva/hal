@@ -87,6 +87,9 @@ describe('scripts', () => {
     expect(patch.startsWith('--- a/server.ts\n+++ b/server.ts\n')).toBe(true)
     expect(patch.match(/^\+\+\+ /gm)).toHaveLength(1)
     expect(patch).toContain('HAL_CHAT_GUID')
+    // setup.sh tells a current patch from an older one by this function.
+    expect(patch).toContain('function savedFile')
+    expect(patch).toContain('reaction_to_text')
   })
 
   test('config-get prints values for the shell scripts', () => {

@@ -11,7 +11,49 @@
  const STATIC = process.env.IMESSAGE_ACCESS_MODE === 'static'
  const APPEND_SIGNATURE = process.env.IMESSAGE_APPEND_SIGNATURE !== 'false'
  // SMS sender IDs are spoofable; iMessage is Apple-ID-authenticated. Default
-@@ -457,22 +461,49 @@
+@@ -113,13 +117,17 @@
+   handle_id: string | null
+   chat_guid: string
+   chat_style: number | null
++  associated_message_type: number | null
++  associated_message_guid: string | null
++  associated_message_emoji: string | null
+ }
+ 
+ const qWatermark = db.query<{ max: number | null }, []>('SELECT MAX(ROWID) AS max FROM message')
+ 
+ const qPoll = db.query<Row, [number]>(`
+   SELECT m.ROWID AS rowid, m.guid, m.text, m.attributedBody, m.date, m.is_from_me,
+-         m.cache_has_attachments, m.service, h.id AS handle_id, c.guid AS chat_guid, c.style AS chat_style
++         m.cache_has_attachments, m.service, h.id AS handle_id, c.guid AS chat_guid, c.style AS chat_style,
++         m.associated_message_type, m.associated_message_guid, m.associated_message_emoji
+   FROM message m
+   JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
+   JOIN chat c ON c.ROWID = cmj.chat_id
+@@ -130,7 +138,8 @@
+ 
+ const qHistory = db.query<Row, [string, number]>(`
+   SELECT m.ROWID AS rowid, m.guid, m.text, m.attributedBody, m.date, m.is_from_me,
+-         m.cache_has_attachments, m.service, h.id AS handle_id, c.guid AS chat_guid, c.style AS chat_style
++         m.cache_has_attachments, m.service, h.id AS handle_id, c.guid AS chat_guid, c.style AS chat_style,
++         m.associated_message_type, m.associated_message_guid, m.associated_message_emoji
+   FROM message m
+   JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
+   JOIN chat c ON c.ROWID = cmj.chat_id
+@@ -161,6 +170,12 @@
+ const qChatInfo = db.query<{ display_name: string | null; style: number }, [string]>(`
+   SELECT display_name, style FROM chat WHERE guid = ?
+ `)
++
++// Local patch: the message a tapback points at.
++const qByGuid = db.query<{ is_from_me: number; text: string | null; attributedBody: Uint8Array | null }, [string]>(
++  'SELECT is_from_me, text, attributedBody FROM message WHERE guid = ?',
++)
++const TAPBACKS: Record<number, string> = { 2000: 'love', 2001: 'like', 2002: 'dislike', 2003: 'laugh', 2004: 'emphasize', 2005: 'question' }
+ 
+ type AttRow = { filename: string | null; mime_type: string | null; transfer_name: string | null }
+ const qAttachments = db.query<AttRow, [number]>(`
+@@ -457,22 +472,49 @@
    return true
  }
  
@@ -71,10 +113,20 @@
    trackEcho(chatGuid, '\x00att')
    return null
  }
-@@ -612,6 +643,33 @@
+@@ -558,7 +600,7 @@
+     instructions: [
+       'The sender reads iMessage, not this session. Anything you want them to see must go through the reply tool — your transcript output never reaches their chat.',
+       '',
+-      'Messages from iMessage arrive as <channel source="imessage" chat_id="..." message_id="..." user="..." ts="...">. If the tag has image_path attributes (image_path, image_path_2, ...), Read each file in order — they are images the sender attached. Reply with the reply tool — pass chat_id back.',
++      'Messages from iMessage arrive as <channel source="imessage" chat_id="..." message_id="..." user="..." ts="...">. If the tag has image_path attributes (image_path, image_path_2, ...), Read each file in order — they are images the sender attached. file_path attributes are other files they sent, saved to your downloads folder. A tag with a reaction attribute is a tapback on one of your own messages (reaction_to_text says which), not a text. Reply with the reply tool — pass chat_id back.',
+       '',
+       'reply accepts file paths (files: ["/abs/path.png"]) for attachments.',
+       '',
+@@ -611,7 +653,34 @@
+     }
    },
  )
- 
++
 +const SENT_FILE = HAL_WATERMARK_FILE ? HAL_WATERMARK_FILE + '.sent' : null
 +const REPEAT_WINDOW_MS = 10 * 60 * 1000
 +const REPEAT_MIN_LENGTH = 20 // Short replies like "lol" can legitimately repeat.
@@ -88,7 +140,7 @@
 +    return []
 +  }
 +}
-+
+ 
 +function isRepeatReply(chatGuid: string, text: string): boolean {
 +  if (text.trim().length < REPEAT_MIN_LENGTH) return false
 +  const key = chatGuid + '\x00' + echoKey(text)
@@ -105,7 +157,7 @@
  mcp.setRequestHandler(ListToolsRequestSchema, async () => ({
    tools: [
      {
-@@ -662,11 +720,21 @@
+@@ -662,11 +731,21 @@
          const text = args.text as string
          const files = (args.files as string[] | undefined) ?? []
  
@@ -127,7 +179,7 @@
            assertSendable(f)
            const st = statSync(f)
            if (st.size > MAX_ATTACHMENT_BYTES) {
-@@ -674,6 +742,11 @@
+@@ -674,6 +753,11 @@
            }
          }
  
@@ -139,7 +191,7 @@
          const access = loadAccess()
          const limit = Math.max(1, Math.min(access.textChunkLimit ?? MAX_CHUNK_LIMIT, MAX_CHUNK_LIMIT))
          const mode = access.chunkMode ?? 'length'
-@@ -692,10 +765,14 @@
+@@ -692,10 +776,14 @@
            sent++
          }
  
@@ -155,7 +207,7 @@
          const limit = Math.min((args.limit as number) ?? 100, 500)
          const allowed = allowedChatGuids()
          const targets = guid == null ? [...allowed] : [guid]
-@@ -741,6 +818,7 @@
+@@ -741,6 +829,7 @@
    if (shuttingDown) return
    shuttingDown = true
    process.stderr.write('imessage channel: shutting down\n')
@@ -163,7 +215,7 @@
    try { db.close() } catch {}
    process.exit(0)
  }
-@@ -752,10 +830,51 @@
+@@ -752,10 +841,51 @@
  // --- inbound poll ------------------------------------------------------------
  
  // Start at current MAX(ROWID) — only deliver what arrives after boot.
@@ -216,7 +268,7 @@
    let rows: Row[]
    try {
      rows = qPoll.all(watermark)
-@@ -767,16 +886,56 @@
+@@ -767,16 +897,98 @@
      watermark = r.rowid
      handleInbound(r)
    }
@@ -235,6 +287,48 @@
  
 +// Local patch: Claude can't read HEIC, the iPhone's default photo format. Convert
 +// HEIC, HEIF, and TIFF to JPEG with macOS's sips, waiting briefly for the download.
++// Local patch: copies a sent file into this chat's downloads folder, where the
++// session can read it (it can't read Messages' own folders), and returns the copy.
++const MAX_FILE_BYTES = 50 * 1024 * 1024
++function savedFile(path: string, sentAs: string | null): string | null {
++  if (!HAL_CHAT_DIR) return null
++  // The file may still be arriving.
++  let size = 0
++  for (let i = 0; i < 30; i++) {
++    try {
++      size = statSync(path).size
++      if (size > 0) break
++    } catch {}
++    Bun.sleepSync(500)
++  }
++  if (!size || size > MAX_FILE_BYTES) {
++    process.stderr.write('imessage channel: file skipped (missing or too large): ' + path + '\n')
++    return null
++  }
++  const dir = join(HAL_CHAT_DIR, 'downloads')
++  const name = (sentAs || basename(path)).replace(/[\/\\:\x00-\x1f]/g, '_').replace(/^\.+/, '').slice(0, 120) || 'file'
++  const dot = name.lastIndexOf('.')
++  const stem = dot > 0 ? name.slice(0, dot) : name
++  const ext = dot > 0 ? name.slice(dot) : ''
++  try {
++    mkdirSync(dir, { recursive: true })
++    let dest = join(dir, name)
++    for (let n = 2; ; n++) {
++      try {
++        statSync(dest)
++      } catch {
++        break
++      }
++      dest = join(dir, `${stem} (${n})${ext}`)
++    }
++    writeFileSync(dest, readFileSync(path))
++    return dest
++  } catch (err) {
++    process.stderr.write('imessage channel: file copy failed: ' + err + '\n')
++    return null
++  }
++}
++
 +function readableImage(path: string): string {
 +  const convert = /\.(heic|heif|tiff?)$/i.test(path)
 +  if (!convert && !HAL_CHAT_DIR) return path
@@ -274,7 +368,7 @@
    if (!ALLOW_SMS && r.service !== 'iMessage') return
  
    // style 45 = DM, 43 = group. Drop unknowns rather than risk routing a
-@@ -788,6 +947,12 @@
+@@ -788,10 +1000,35 @@
    const isGroup = r.chat_style === 43
  
    const text = messageText(r)
@@ -285,14 +379,75 @@
 +    if (adminRoute === 'only' ? !isAdminText : isAdminText) return
 +  }
    const hasAttachments = r.cache_has_attachments === 1
++  // Local patch: a tapback someone put on one of our own messages is worth
++  // knowing about ("they loved that", or a thumbs up for yes). Tapbacks on other
++  // people's messages are their business and stay dropped, so a lively group
++  // doesn't wake the session for nothing.
++  const tapType = r.associated_message_type ?? 0
++  let reactionMeta: Record<string, string> | null = null
++  if (HAL_CHAT && !r.is_from_me && tapType >= 2000 && tapType <= 3006) {
++    const removed = tapType >= 3000
++    const kind = TAPBACKS[removed ? tapType - 1000 : tapType] ?? (r.associated_message_emoji || null)
++    const targetGuid = (r.associated_message_guid ?? '').replace(/^(p:\d+\/|bp:)/, '')
++    const target = kind && targetGuid ? qByGuid.get(targetGuid) : null
++    if (!kind || !target || target.is_from_me !== 1) return
++    const said = (target.text ?? parseAttributedBody(target.attributedBody) ?? '').replace(/[\x00-\x1f\s]+/g, ' ').trim()
++    reactionMeta = {
++      reaction: removed ? `removed ${kind}` : kind,
++      reaction_to: targetGuid,
++      reaction_to_text: said.length > 120 ? said.slice(0, 117) + '...' : said || '(a picture or file)',
++    }
++  }
    // trim() catches tapbacks/receipts synced from other devices — those land
    // as whitespace-only rows.
-@@ -851,7 +1016,7 @@
+-  if (!text.trim() && !hasAttachments) return
++  if (!reactionMeta && !text.trim() && !hasAttachments) return
+ 
+   // Never deliver our own sends. In self-chat the is_from_me=1 rows are empty
+   // sent-receipts anyway — the content lands on the is_from_me=0 copy below.
+@@ -846,12 +1083,21 @@
+ 
+   // attachment.filename is an absolute path (sometimes tilde-prefixed) —
+   // already on disk, no download. Collect every image, in attachment ROWID order.
++  // Local patch: anything that isn't a picture (a PDF, a contact card, a calendar
++  // file, a voice memo) is copied into the chat's downloads folder and named in
++  // file_path attributes.
+   const imagePaths: string[] = []
+-  if (hasAttachments) {
++  const filePaths: string[] = []
++  if (hasAttachments && !reactionMeta) {
      for (const att of qAttachments.all(r.rowid)) {
        if (!att.filename) continue
-       if (att.mime_type && !att.mime_type.startsWith('image/')) continue
+-      if (att.mime_type && !att.mime_type.startsWith('image/')) continue
 -      imagePaths.push(expandTilde(att.filename))
-+      imagePaths.push(readableImage(expandTilde(att.filename)))
++      const path = expandTilde(att.filename)
++      const isImage = att.mime_type ? att.mime_type.startsWith('image/') : /\.(heic|heif|png|jpe?g|gif|tiff?|webp|bmp)$/i.test(path)
++      if (isImage) imagePaths.push(readableImage(path))
++      else {
++        const saved = savedFile(path, att.transfer_name)
++        if (saved) filePaths.push(saved)
++      }
      }
    }
  
+@@ -863,7 +1109,11 @@
+   imagePaths.forEach((p, i) => {
+     imageMeta[i === 0 ? 'image_path' : `image_path_${i + 1}`] = p
+   })
+-  const content = text || (imagePaths.length ? '(image)' : '')
++  filePaths.forEach((p, i) => {
++    imageMeta[i === 0 ? 'file_path' : `file_path_${i + 1}`] = p
++  })
++  const content = reactionMeta ? '(reaction)' : text || (imagePaths.length ? '(image)' : filePaths.length ? '(file)' : '')
++  if (!content) return
+ 
+   void mcp.notification({
+     method: 'notifications/claude/channel',
+@@ -875,6 +1125,7 @@
+         user: sender,
+         ts: appleDate(r.date).toISOString(),
+         ...imageMeta,
++        ...(reactionMeta ?? {}),
+       },
+     },
+   })

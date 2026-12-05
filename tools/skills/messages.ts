@@ -22,7 +22,7 @@ export default [
       required: ['message_id', 'reaction'],
     },
     guide:
-      "react to a message the way a person taps one: a heart for good news or a great photo, a laugh for a joke that landed, a thumbs up for \"got it\". It's the right move when words would only say \"nice\", and in a group it often beats a reply. A reaction can be your whole answer, or go alongside a reply when you also have something to say. Use it like a person does: now and then, and never on every message.",
+      "react to a message the way a person taps one: a heart for good news or a great photo, a laugh for a joke that landed, a thumbs up for \"got it\". In a group, a tapback alone is often the right answer when words would only say \"nice\". In a one-to-one chat, lean toward words: when someone tells you something, even a small update, give a short reply as well, because a lone tapback there can feel like being brushed off. Save the tapback-only answer for a pure sign-off like \"ok\", \"thanks\", or \"night\". Use tapbacks like a person does: now and then, and never on every message.",
     run: (args, ctx) => react(ctx.chatGuid, args),
   },
   {
