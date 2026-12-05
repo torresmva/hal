@@ -74,6 +74,11 @@
     "enabled": false
   },
 
+  "browser": {
+    "_readme": "Chats, besides your own DM, where Hal may drive this Mac's Chrome (README: Browser). Anyone in those chats can ask him to. He's kept off sites the Mac is signed in to, such as mail and accounts, there.",
+    "chats": []
+  },
+
   "leaveBy": {
     "_readme": "Optional, needs calendar and google: every timed calendar event with a location gets a 'leave by' text in this chat minutesBefore minutes before it's time to go, using live traffic. Sent only while the chat's members are exactly these handles (not counting Hal).",
     "enabled": false,

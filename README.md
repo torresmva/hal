@@ -78,6 +78,7 @@ screen -S halbot -X quit     # restart Hal; the watchdog brings it back within a
 | `google` | Optional: drive times, places ("is it open?"), and weather lookups, plus Google Weather in the brief. |
 | `leaveBy` | Optional: automatic "leave by" texts for calendar events with a location, using live traffic. |
 | `files` | Optional: a per-chat file store and expense ledger. See "File store and expenses". |
+| `browser.chats` | Optional: chats besides your own DM where Hal may drive this Mac's Chrome. See "Browser". |
 | `messagesHelper` | Optional, dedicated Macs only: typing dots, read receipts, tapbacks, threaded replies. See "Messages helper". |
 | `network.pushNudge` | A workaround for routers that make incoming texts arrive late. Off by default. |
 
@@ -208,6 +209,20 @@ and an optional end date. The monitor wakes that chat's session at those times; 
 reads the page and reports the value, and the code decides whether it changed and
 keeps the history, so he only texts when something is different. Watches are per
 chat, always on, and need no setup.
+
+## Browser
+
+Hal can drive this Mac's Chrome (Anthropic's Claude in Chrome extension) to use
+sites that a plain page fetch can't read. By default only your own phone-number DM
+has it. List other chats under `browser.chats` to give it to them too; anyone in
+those chats can then ask Hal to browse.
+
+The web guard applies everywhere: no page scripts, uploads or recordings, no
+addresses on your network, and nothing from Hal's notes typed into a page. In chats
+other than yours it also refuses to open sites this Mac is likely signed in to
+(Google mail, accounts and storage, iCloud, Apple ID, the Claude account). That
+check sees the addresses Hal is told to open, not where a click leads, so treat it
+as a fence and only list chats with people you trust.
 
 ## Messages helper
 

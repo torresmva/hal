@@ -18,7 +18,13 @@ export function secretsFrom(body: string): Secret[] {
   return out
 }
 
-export function checkWebCall(input: ToolCall, secrets: Secret[]): string | null {
+// Sites this Mac's Chrome is likely signed in to as Hal or as the admin: mail,
+// accounts, cloud storage, the Claude account. A chat that isn't the admin's own
+// has no business in them, whoever asks. This checks the addresses Hal is told to
+// open; it can't see where a click on a page leads, so it's a fence, not a wall.
+const SIGNED_IN = /(^|\.)((mail|accounts|myaccount|drive|docs|sheets|slides|calendar|contacts|photos|keep|voice|messages|pay|passwords|takeout|admin)\.google\.com|gmail\.com|icloud\.com|appleid\.apple\.com|account\.apple\.com|claude\.ai|console\.anthropic\.com|platform\.claude\.com)$/i
+
+export function checkWebCall(input: ToolCall, secrets: Secret[], opts: { admin?: boolean } = { admin: true }): string | null {
   const tool = input.tool_name ?? ''
   const chrome = tool.startsWith('mcp__claude-in-chrome__')
 
@@ -58,6 +64,7 @@ export function checkWebCall(input: ToolCall, secrets: Secret[]): string | null 
     let u: URL
     try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`) } catch { return 'that is not a valid web address' }
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return `${u.protocol} addresses are not allowed`
+    if (chrome && !opts.admin && SIGNED_IN.test(u.hostname)) return 'signed-in sites like mail, accounts, and cloud storage are off limits in this chat'
     if (u.username || u.password) return 'addresses with credentials are not allowed'
     const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '')
     if (

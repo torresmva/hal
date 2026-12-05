@@ -59,9 +59,10 @@ while still_mine; do
   # start, so a restart is all it takes to switch.
   model=$(cfg model "$slug") || { sleep 15; continue; }
   started=$(/bin/date +%s)
-  # Chrome only in the admin's number DM (role admin); every other chat gets --no-chrome.
+  # Chrome in the admin's number DM and the chats in config.browser; every other chat
+  # gets --no-chrome.
   chrome=--no-chrome
-  [[ "$role" == "admin" ]] && chrome=--chrome
+  [[ "$(cfg browser "$guid" 2>/dev/null)" == 1 ]] && chrome=--chrome
   claude $session --model "$model" $chrome --channels plugin:imessage@claude-plugins-official \
     --permission-mode dontAsk --settings "$state/settings.json" \
     --append-system-prompt "$context"

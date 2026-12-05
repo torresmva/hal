@@ -75,6 +75,8 @@ export default [
              AND COALESCE(m.text, '') NOT LIKE 'approve %' AND COALESCE(m.text, '') NOT LIKE 'deny %'
              AND COALESCE(m.text, '') NOT LIKE 'remove %'
              AND COALESCE(m.text, '') NOT LIKE 'hal-probe %'
+             -- a tapback is not a text waiting for an answer
+             AND COALESCE(m.associated_message_type, 0) = 0
              AND NOT EXISTS (
                SELECT 1 FROM message r JOIN chat_message_join rj ON rj.message_id = r.ROWID
                WHERE rj.chat_id = c.ROWID AND r.is_from_me = 1 AND r.ROWID > m.ROWID)

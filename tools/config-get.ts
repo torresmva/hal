@@ -6,12 +6,15 @@
 //   bun config-get.ts transcripts         -> Claude Code's transcript folder for ~/hal
 //   bun config-get.ts model <chat slug>   -> the model that chat should start on now
 //   bun config-get.ts typing <chat guid>  -> 1 if Hal shows typing and read receipts there, else 0
-import { config, TRANSCRIPTS_DIR, typingIn } from './config.ts'
+//   bun config-get.ts browser <chat guid> -> 1 if that chat may drive Chrome, else 0
+import { browserIn, config, TRANSCRIPTS_DIR, typingIn } from './config.ts'
 import { effectiveModel } from './models.ts'
 
 const key = process.argv[2] ?? ''
 if (key === 'transcripts') {
   console.log(TRANSCRIPTS_DIR)
+} else if (key === 'browser') {
+  console.log(browserIn(process.argv[3] ?? '') ? 1 : 0)
 } else if (key === 'typing') {
   console.log(typingIn(process.argv[3] ?? '') ? 1 : 0)
 } else if (key === 'model') {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { slugOf } from '../config.ts'
+import { browserIn, config, slugOf, validateConfig } from '../config.ts'
+import { TEST_CONFIG } from './preload.ts'
 import { gmailApprovers, gmailChatSlugs, permissionsFor, sameMembers } from '../policy.ts'
 
 const ADMIN_DM = slugOf('iMessage;-;+15555550100')
@@ -27,6 +28,16 @@ describe('permissionsFor', () => {
   test('only admin DMs can edit memory', () => {
     expect(permissionsFor(ADMIN_EMAIL_DM, true).allow).toContain('Edit(~/hal/memory/**)')
     expect(permissionsFor(GROUP, false).allow).not.toContain('Edit(~/hal/memory/**)')
+  })
+  test('Chrome also in the chats listed in config.browser, and nowhere else', () => {
+    const c = { ...config(), browser: { chats: ['iMessage;+;chat111'] } }
+    expect(permissionsFor(GROUP, false, c).allow).toContain('mcp__claude-in-chrome__*')
+    expect(permissionsFor(ADMIN_DM, true, c).allow).toContain('mcp__claude-in-chrome__*')
+    expect(permissionsFor(OTHER, false, c).allow).not.toContain('mcp__claude-in-chrome__*')
+    expect(browserIn('iMessage;+;chat111', c)).toBe(true)
+    expect(browserIn('iMessage;-;+15555550199', c)).toBe(false)
+    expect(browserIn('iMessage;-;+15555550100')).toBe(true)
+    expect(() => validateConfig({ ...TEST_CONFIG, browser: { chats: 'everyone' } })).toThrow(/browser\.chats/)
   })
   test('Chrome only in the admin phone-number DM', () => {
     expect(permissionsFor(ADMIN_DM, true).allow).toContain('mcp__claude-in-chrome__*')

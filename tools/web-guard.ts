@@ -24,7 +24,7 @@ try {
     try { secrets.push(...secretsFrom(readFileSync(join(MEMORY_DIR, name), 'utf8'))) } catch {}
   }
   try { secrets.push(...secretsFrom(adminHandles(loadConfig()).join(' '))) } catch {}
-  const reason = checkWebCall(input, secrets)
+  const reason = checkWebCall(input, secrets, { admin: process.env.HAL_IS_ADMIN === 'true' })
   if (reason) block(reason)
   process.exit(0)
 } catch (err) {

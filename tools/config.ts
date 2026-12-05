@@ -37,6 +37,9 @@ export type Config = {
   // receipts, tapbacks, and threaded replies. Off unless you turn it on, because it
   // needs macOS protections switched off (README: Messages helper).
   messagesHelper: { enabled: boolean }
+  // Chats besides the admin's own DM that may drive this Mac's Chrome. There the
+  // web guard also keeps Hal off sites this Mac is signed in to (guard.ts).
+  browser: { chats: string[] }
 }
 
 export const HOME = process.env.HAL_HOME ?? homedir()
@@ -69,6 +72,7 @@ const DEFAULTS = {
   leaveBy: { enabled: false, minutesBefore: 15, chat: '', members: [] },
   files: { enabled: false, chats: [] as string[] },
   messagesHelper: { enabled: false },
+  browser: { chats: [] as string[] },
 }
 
 export function validateConfig(raw: unknown): Config {
@@ -112,6 +116,8 @@ export function validateConfig(raw: unknown): Config {
   if (!Array.isArray(files.chats) || files.chats.some(g => typeof g !== 'string' || !g)) problems.push('files.chats must be a list of chat ids')
   const messagesHelper = { enabled: c.messagesHelper?.enabled === true }
   if (c.messagesHelper?.enabled !== undefined && typeof c.messagesHelper.enabled !== 'boolean') problems.push('messagesHelper.enabled must be true or false')
+  const browser = { ...DEFAULTS.browser, ...(c.browser ?? {}) }
+  if (!Array.isArray(browser.chats) || browser.chats.some(g => typeof g !== 'string' || !g)) problems.push('browser.chats must be a list of chat ids')
   if (problems.length) throw new Error(`${CONFIG_FILE}: ${problems.join('; ')}`)
   return {
     admin: { name: c.admin!.name, phone: c.admin!.phone, email: c.admin!.email?.toLowerCase() || undefined },
@@ -127,6 +133,7 @@ export function validateConfig(raw: unknown): Config {
     leaveBy,
     files,
     messagesHelper,
+    browser,
   }
 }
 
@@ -159,3 +166,5 @@ export const isAdminHandle = (handle: string, c = config()) => adminHandles(c).i
 export const adminDmGuids = (c = config()) => adminHandles(c).map(dmGuid)
 // The admin's phone-number DM is the one with Chrome and the status tools.
 export const adminNumberDm = (c = config()) => dmGuid(c.admin.phone)
+// Chats that may drive Chrome: the admin's phone-number DM, and any in config.browser.
+export const browserIn = (guid: string, c = config()) => guid === adminNumberDm(c) || c.browser.chats.includes(guid)

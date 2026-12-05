@@ -2,6 +2,9 @@
 // approve an email. Pure functions over the config, so they can be unit tested.
 import { adminNumberDm, config, slugOf, type Config } from './config.ts'
 
+// Chat folders allowed the browser: the admin's phone-number DM and config.browser.chats.
+export const browserSlugs = (c: Config = config()) => new Set([adminNumberDm(c), ...c.browser.chats].map(slugOf))
+
 // Chats allowed to use the Gmail connector (claude.ai's), from config.gmail.chats.
 export function gmailChatSlugs(c: Config = config()): Set<string> {
   return new Set(c.gmail.chats.map(ch => slugOf(ch.guid)))
@@ -31,9 +34,10 @@ export function permissionsFor(slug: string, admin: boolean, c: Config = config(
   const gmail = gmailChatSlugs(c).has(slug)
   const allow = [`Read(~/hal-chats/${slug}/**)`, `Edit(~/hal-chats/${slug}/**)`]
   if (admin) allow.push('Edit(~/hal/memory/**)')
-  // Chrome only in the admin's phone-number DM, which hal-chat.sh also launches with
-  // --chrome. tools/web-guard.ts checks every Chrome call and blocks scripts and uploads.
-  if (slug === slugOf(adminNumberDm(c))) allow.push('mcp__claude-in-chrome__*')
+  // Chrome in the admin's phone-number DM and the chats in config.browser, which
+  // hal-chat.sh also launches with --chrome. tools/web-guard.ts checks every Chrome
+  // call and blocks scripts and uploads.
+  if (browserSlugs(c).has(slug)) allow.push('mcp__claude-in-chrome__*')
   if (gmail) allow.push('mcp__claude_ai_Gmail')
   return {
     allow,

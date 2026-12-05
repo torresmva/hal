@@ -62,6 +62,18 @@ describe('blocked: carrying data out', () => {
   test('Chrome checks everything typed, not just URLs', () => {
     expect(chrome('form_input', { ref: 'r1', value: 'call 555 555 0123' })).toMatch(/phone number/)
   })
+  test('outside the admin chat, Chrome stays off sites this Mac is signed in to', () => {
+    const guest = (url: string) => checkWebCall({ tool_name: 'mcp__claude-in-chrome__navigate', tool_input: { url } }, secrets, { admin: false })
+    for (const url of ['https://mail.google.com/mail/u/0/', 'accounts.google.com', 'https://drive.google.com/drive', 'https://www.icloud.com/mail', 'https://claude.ai/recents', 'https://appleid.apple.com']) {
+      expect(guest(url)).toMatch(/off limits/)
+    }
+    for (const url of ['https://www.google.com/search?q=tacos', 'https://maps.google.com', 'https://www.apple.com/iphone', 'https://www.zillow.com', 'https://notgmail.com.example.org']) {
+      expect(guest(url)).toBeNull()
+    }
+    expect(chrome('navigate', { url: 'https://mail.google.com' })).toBeNull() // the admin's own chat
+    // Plain page fetches carry no sign-in, so they aren't affected.
+    expect(checkWebCall({ tool_name: 'WebFetch', tool_input: { url: 'https://claude.ai' } }, secrets, { admin: false })).toBeNull()
+  })
   test('Chrome scripts, uploads, and recordings are always blocked', () => {
     expect(chrome('javascript_tool', { text: '1+1' })).toMatch(/page scripts/)
     expect(chrome('file_upload', { paths: ['/tmp/x'] })).toMatch(/page scripts/)
