@@ -7,8 +7,10 @@ import { join, relative } from 'path'
 
 const ROOT = join(import.meta.dir, '..', '..')
 const SKIP_DIRS = new Set(['node_modules', '.git', 'model', 'state', 'logs', 'memory', 'contact'])
-// Files setup.sh generates or the user owns; .gitignore keeps them out of the repo.
-const SKIP_FILES = new Set(['config.json', 'CLAUDE.md', 'admin-prompt.md', '.mcp.json', 'settings.json', 'bun.lock'])
+// Files setup.sh generates or the user owns, at the places it puts them; .gitignore
+// keeps them out of the repo. Same-named files elsewhere (like tools/CLAUDE.md) are scanned.
+const GENERATED = new Set(['config.json', 'CLAUDE.md', 'admin-prompt.md', '.mcp.json', '.claude/settings.json'])
+const skip = (path: string) => GENERATED.has(relative(ROOT, path)) || path.endsWith('bun.lock')
 
 function files(dir: string): string[] {
   const out: string[] = []
@@ -16,7 +18,7 @@ function files(dir: string): string[] {
     const path = join(dir, name)
     if (statSync(path).isDirectory()) {
       if (!SKIP_DIRS.has(name)) out.push(...files(path))
-    } else if (!SKIP_FILES.has(name) || path.includes('/templates/')) out.push(path)
+    } else if (!skip(path)) out.push(path)
   }
   return out
 }

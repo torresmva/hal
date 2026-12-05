@@ -193,6 +193,10 @@ Code reads it with `config()`, and shell scripts read it with
 
 ## Development
 
+Before changing the code, read [AGENTS.md](AGENTS.md). It covers the layout, the safety
+rules changes must keep, and the privacy test. Work in a separate clone, not in a
+running Hal's `~/hal`.
+
 ```sh
 cd ~/hal/tools && bun test
 ```
