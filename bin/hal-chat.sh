@@ -18,7 +18,7 @@ export HAL_IS_ADMIN="$admin"
 cd "$HOME/hal" || exit 1
 cfg() { bun "$HOME/hal/tools/config-get.ts" "$@"; }
 transcripts=$(cfg transcripts)
-primary=$(cfg models.primary) || exit 1
+cfg model "$slug" > /dev/null || exit 1
 trap 'exit 0' HUP TERM
 
 # Exactly one loop per conversation: a newer loop replaces any older one, and a
@@ -50,10 +50,11 @@ while still_mine; do
   else
     session=(--session-id "$sid")
   fi
-  # The primary model normally. The monitor writes the fallback model here when the
-  # primary's credits run out and removes it once the primary answers again.
-  model=$primary
-  [[ -s "$HOME/hal/state/model" ]] && model=$(<"$HOME/hal/state/model")
+  # This chat's model from config.models (tools/models.ts): the admin's DMs and
+  # individual chats can each have their own. While that model is out of credits the
+  # monitor has every chat set to it start on the fallback instead. Asked on every
+  # start, so a restart is all it takes to switch.
+  model=$(cfg model "$slug") || { sleep 15; continue; }
   started=$(/bin/date +%s)
   # Chrome only in the admin's number DM (role admin); every other chat gets --no-chrome.
   chrome=--no-chrome

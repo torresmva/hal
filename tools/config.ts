@@ -11,7 +11,10 @@ export type Config = {
   admin: { name: string; phone: string; email?: string }
   bot: { appleId: string }
   timezone: string
-  models: { primary: string; fallback: string }
+  // primary: every chat's model unless said otherwise. admin: the admin's own DMs.
+  // chats: specific chats, by chat id. fallback: what a chat runs on while its model
+  // is out of usage credits ("" for none). Resolved in models.ts.
+  models: { primary: string; admin?: string; chats: Record<string, string>; fallback: string }
   gmail: { chats: { guid: string; approvers: string[] }[] }
   brief: { enabled: boolean; time: string; targets: BriefTarget[]; cities: City[] }
   network: { pushNudge: boolean }
@@ -51,7 +54,7 @@ export const dmGuid = (handle: string) => `iMessage;-;${handle}`
 
 const DEFAULTS = {
   timezone: 'America/New_York',
-  models: { primary: 'claude-fable-5-1', fallback: 'opus' },
+  models: { primary: 'claude-fable-5-1', chats: {} as Record<string, string>, fallback: 'opus' },
   gmail: { chats: [] },
   brief: { enabled: false, time: '07:30', targets: [], cities: [] },
   network: { pushNudge: false },
@@ -75,6 +78,13 @@ export function validateConfig(raw: unknown): Config {
   } catch {
     problems.push(`timezone "${timezone}" is not a valid IANA zone`)
   }
+  const models = { ...DEFAULTS.models, ...(c.models ?? {}) }
+  const modelName = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]*$/.test(v)
+  if (!modelName(models.primary)) problems.push('models.primary must be a model name, like claude-sonnet-5-5 or sonnet')
+  if (models.admin !== undefined && !modelName(models.admin)) problems.push('models.admin must be a model name (or leave it out to use models.primary)')
+  if (models.fallback !== '' && !modelName(models.fallback)) problems.push('models.fallback must be a model name, or "" for no fallback')
+  if (!models.chats || typeof models.chats !== 'object' || Array.isArray(models.chats)) problems.push('models.chats must map chat ids to model names')
+  else for (const [guid, m] of Object.entries(models.chats)) if (!guid || !modelName(m)) problems.push(`models.chats["${guid}"] must be a model name`)
   const brief = { ...DEFAULTS.brief, ...(c.brief ?? {}) }
   if (!/^\d\d:\d\d$/.test(brief.time)) problems.push('brief.time must be HH:MM')
   const hours = c.heartbeat?.hours ?? DEFAULTS.heartbeat.hours
@@ -99,7 +109,7 @@ export function validateConfig(raw: unknown): Config {
     admin: { name: c.admin!.name, phone: c.admin!.phone, email: c.admin!.email?.toLowerCase() || undefined },
     bot: { appleId: c.bot!.appleId.toLowerCase() },
     timezone,
-    models: { ...DEFAULTS.models, ...(c.models ?? {}) },
+    models,
     gmail: { ...DEFAULTS.gmail, ...(c.gmail ?? {}) },
     brief,
     network: { ...DEFAULTS.network, ...(c.network ?? {}) },

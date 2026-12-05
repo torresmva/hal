@@ -70,7 +70,7 @@ screen -S halbot -X quit     # restart Hal; the watchdog brings it back within a
 | `admin` | Who runs Hal. Only texts from these handles count as admin commands. |
 | `bot.appleId` | Hal's own Apple ID. |
 | `timezone` | Used for the brief and the heartbeat schedule. |
-| `models` | Primary model, plus a fallback for when the primary runs out of credits. |
+| `models` | Which model each chat runs on, plus a fallback for when one runs out of credits. See "Choosing models". |
 | `heartbeat.hours` | When each chat gets a "check in if there's something worth saying" nudge. |
 | `gmail.chats` | Chats that may use the claude.ai Gmail connector. Every send needs a texted code. |
 | `brief` | Optional morning brief: weather, calendar, headlines. Off by default. |
@@ -157,6 +157,29 @@ Searches stay within about 25 miles of home unless Hal is asked about somewhere 
 - **Health.** The monitor texts the admin about power loss, a full disk, logouts,
   stuck sessions, and messages that went unanswered. In the admin's DM, ask Hal
   for `system status` or `claude usage`.
+
+## Choosing models
+
+Every chat is its own Claude Code session, so how much of your plan Hal uses
+depends on which model those sessions run. Setup asks three questions and saves the
+answers under `models` in `config.json`:
+
+| Setting | What it's for |
+|---|---|
+| `models.primary` | The model for every chat, unless one of the next two says otherwise. |
+| `models.admin` | Optional. The model for your own DMs with Hal, for example a bigger one for yourself while family chats stay on a lighter one. |
+| `models.chats` | Optional. A model for one specific chat, by chat id: `{ "<chat id>": "haiku" }`. This wins over the other two. |
+| `models.fallback` | What a chat runs on while its own model is out of usage credits. `""` for none. |
+
+Values are whatever `claude --model` accepts: a short name (`opus`, `sonnet`,
+`haiku`) or a full model id such as `claude-fable-5-1`. On a smaller plan, `sonnet` for chats with
+`haiku` as the fallback is a reasonable start; on a large one you can afford a
+bigger model everywhere.
+
+When chats hit the "out of credits" error, only the chats set to that model switch
+to the fallback, and you get a text. The monitor tries the model again every 6
+hours and switches them back. After editing `models`, restart Hal; no re-render is
+needed, because each session asks for its model when it starts.
 
 ## File store and expenses
 

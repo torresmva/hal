@@ -21,13 +21,13 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { config, HAL_DIR, HOME, TRANSCRIPTS_DIR } from "./config.ts";
+import { readOut, standIn } from "./models.ts";
 
 const HAL = HAL_DIR;
 const STATE = join(HAL, "state", "chats", "voice");
 const SID_FILE = join(STATE, "session-id");
 const SETTINGS_FILE = join(STATE, "settings.json"); // sandbox, mirrors hal-chat sessions
 const TOKEN_FILE = join(HAL, "state", "voice-token");
-const MODEL_FILE = join(HAL, "state", "model"); // monitor writes "opus" here on credit exhaustion
 
 const BIND = process.env.VOICE_BIND ?? "127.0.0.1";
 const PORT = Number(process.env.VOICE_PORT ?? 8130);
@@ -47,9 +47,9 @@ You still have your memory and your tools. Use them, then speak the answer.`;
 function token(): string | null {
   try { return readFileSync(TOKEN_FILE, "utf8").trim() || null; } catch { return null; }
 }
+// The voice session runs on the chats' default model, or its stand-in while that is out of credits.
 function model(): string {
-  try { const m = readFileSync(MODEL_FILE, "utf8").trim(); if (m) return m; } catch {}
-  return config().models.primary;
+  return standIn(config().models.primary, readOut());
 }
 function sessionArgs(): string[] {
   let sid: string | null = null;

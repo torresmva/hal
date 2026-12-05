@@ -16,9 +16,11 @@
   "timezone": "America/New_York",
 
   "models": {
-    "_readme": "Chats run on primary; when it runs out of usage credits the monitor switches to fallback and probes primary every 6 hours.",
-    "primary": "claude-fable-5-1",
-    "fallback": "opus"
+    "_readme": "Which Claude model each chat runs on (README: Choosing models). primary is every chat's model. admin, if set, is used in the admin's own DMs instead. chats sets a model for one specific chat, by chat id. When a model runs out of usage credits, the chats on it switch to fallback and the monitor tries the model again every 6 hours; use \"\" for no fallback.",
+    "primary": "sonnet",
+    "admin": "opus",
+    "chats": { "iMessage;+;chat111": "haiku" },
+    "fallback": "haiku"
   },
 
   "heartbeat": {

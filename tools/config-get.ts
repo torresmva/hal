@@ -4,11 +4,15 @@
 //   bun config-get.ts models.primary      -> claude-fable-5-1
 //   bun config-get.ts heartbeat.hours     -> 9 13 17 20   (arrays: space-separated)
 //   bun config-get.ts transcripts         -> Claude Code's transcript folder for ~/hal
+//   bun config-get.ts model <chat slug>   -> the model that chat should start on now
 import { config, TRANSCRIPTS_DIR } from './config.ts'
+import { effectiveModel } from './models.ts'
 
 const key = process.argv[2] ?? ''
 if (key === 'transcripts') {
   console.log(TRANSCRIPTS_DIR)
+} else if (key === 'model') {
+  console.log(effectiveModel(process.argv[3] ?? ''))
 } else {
   let v: unknown = config()
   for (const part of key.split('.')) v = v == null ? undefined : (v as Record<string, unknown>)[part]

@@ -19,6 +19,7 @@ Develop in a **separate clone**, not in the live `~/hal` of a running Hal.
 | `tools/skills/*.ts` | Tools Hal can call, one file each, served by `tools/mcp-server.ts` as `hal-tools`. |
 | `tools/checks/*.ts` | Background checks the monitor runs every 30 s, one file each. |
 | `tools/router.ts`, `approvals.ts`, `monitor.ts` | Long-running programs started by `bin/hal-run.sh`. |
+| `tools/models.ts` | Which model each chat starts on: the default, the admin's, per-chat ones, and the fallback while a model is out of credits. |
 | `tools/policy.ts` | Each chat's Claude Code permissions, and who approves what. |
 | `tools/calendar.ts`, `google.ts`, `leaveby.ts` | Optional features (iCloud calendar, Google lookups, "leave by" texts), used by their skills and checks. |
 | `tools/files.ts`, `watches.ts` | Per-chat file store and expense ledger (optional), and web watches, used by their skills and the `watches` check. |

@@ -6,7 +6,7 @@ describe('config', () => {
   test('loads the file and applies defaults', () => {
     const c = config()
     expect(c.admin.name).toBe('Alex')
-    expect(c.models).toEqual({ primary: 'claude-fable-5-1', fallback: 'opus' })
+    expect(c.models).toEqual({ primary: 'claude-fable-5-1', chats: {}, fallback: 'opus' })
     expect(c.heartbeat.hours).toEqual([9, 13, 17, 20])
     expect(c.network.pushNudge).toBe(false)
   })

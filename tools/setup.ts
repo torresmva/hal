@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from 'path'
 import { CHATS_DIR, CONFIG_FILE, HAL_DIR, HOME, LOGS_DIR, MEMORY_DIR, STATE_DIR, adminHandles, dmGuid, loadConfig, validateConfig, type Config } from './config.ts'
 import { normalizeEmail, normalizePhone, writeJsonAtomic } from './lib.ts'
+import { modelsFromAnswers } from './models.ts'
 import { activeSkills, guideLines, loadSkills } from './skills/index.ts'
 import type { Skill } from './skills/types.ts'
 
@@ -128,11 +129,20 @@ function init(): void {
   const email = ask("Admin's Apple ID email for iMessage (optional, Enter to skip)", '', v => (v ? normalizeEmail(v) : ''))
   const appleId = ask("Hal's own Apple ID email (the account signed in to Messages on this Mac)", '', v => normalizeEmail(v))
   const tz = ask('Time zone', Intl.DateTimeFormat().resolvedOptions().timeZone, v => { new Intl.DateTimeFormat('en-US', { timeZone: v }); return v })
+  console.log(`
+Which Claude models should Hal use? Give a short name (opus, sonnet, or haiku) or a
+full model id. Bigger models answer better and use up a plan faster, so match
+this to your plan. You can change it later in config.json under "models".`)
+  const modelName = (v: string) => { if (!/^[A-Za-z0-9][A-Za-z0-9._:\[\]-]*$/.test(v)) throw new Error('that is not a model name'); return v }
+  const primary = ask('Model for chats', 'sonnet', modelName)
+  const adminModel = ask(`Model for ${name}'s own chat with Hal (Enter for the same)`, primary, modelName)
+  const fallback = ask('Model to fall back to when one runs out of usage credits ("none" to skip)', primary === 'haiku' ? 'none' : 'haiku', modelName)
+  const models = modelsFromAnswers(primary, adminModel, fallback)
   const config = {
     admin: { name, phone, ...(email ? { email } : {}) },
     bot: { appleId },
     timezone: tz,
-    models: { primary: 'claude-fable-5-1', fallback: 'opus' },
+    models,
     gmail: { chats: [] },
     brief: { enabled: false, time: '07:30', targets: [{ label: 'dm', guid: dmGuid(phone), members: [phone] }], cities: [] },
     network: { pushNudge: false },
