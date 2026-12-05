@@ -12,8 +12,9 @@ others.
 Messages.app  ──►  approvals.ts   new people → texts the admin "approve <code> Name"
    chat.db    ──►  router.ts      one `screen` session per approved chat
                      └─ bin/hal-chat.sh → claude --channels imessage (one chat only)
-              ──►  monitor.ts     health alerts, reminders (checkins.md), model fallback,
-                                  morning brief
+              ──►  monitor.ts     runs every check in tools/checks/ (health alerts,
+                                  reminders, model fallback, morning brief)
+each chat     ──►  mcp-server.ts  serves every tool in tools/skills/ as "hal-tools"
 launchd       ──►  watchdog (every minute, restarts Hal), heartbeat (check-in nudges)
 ```
 
@@ -91,6 +92,71 @@ Each running chat is listed as `hal-chat-<id with _ for punctuation>`.
 - **Health.** The monitor texts the admin about power loss, a full disk, logouts,
   stuck sessions, and messages that went unanswered. In the admin's DM, ask Hal
   for `system status` or `claude usage`.
+
+## Extending Hal
+
+Hal has two plug-in points. Each new feature is one file, and there's nothing to
+register.
+
+### Add a tool (skill)
+
+Create `tools/skills/<name>.ts` that default-exports a skill or an array of them:
+
+```ts
+import type { Skill } from './types.ts'
+
+export default {
+  name: 'flip_coin',
+  scope: 'everyone',            // 'everyone' | 'admin' (admin DM only) | 'others' (all but the admin DM)
+  description: 'Flip a coin and say heads or tails.',
+  inputSchema: { type: 'object', properties: {} },
+  guide: 'settle a friendly argument when someone asks you to flip a coin.',
+  run: () => (Math.random() < 0.5 ? 'heads' : 'tails'),
+} satisfies Skill
+```
+
+Then run `./setup.sh --render` and restart Hal. Here's what happens automatically:
+- The MCP server lists the tool for the right chats and refuses calls from chats
+  outside its scope.
+- Setup adds the `guide` line to Hal's prompt, labeled with where the tool works.
+  It can use `{{ADMIN_NAME}}`.
+- Chat sessions are allowed the whole `hal-tools` server, so no permission edit is needed.
+- `test/skills.test.ts` checks that the tool is well formed. Add your own test
+  there for its behavior, and add it to the expected list in the first test.
+
+`run` gets the arguments and `{ isAdmin, chatDir, chatGuid }`. Return the text
+Hal should see. Throw an error to report a failure. Write files only inside
+`chatDir`, and never let arguments reach a shell command line.
+
+### Add a background check
+
+Create `tools/checks/<name>.ts` that default-exports a check or an array of them:
+
+```ts
+import type { Check } from './types.ts'
+
+export default {
+  name: 'battery-health',
+  order: 150,                                  // runs after the built-in checks
+  enabled: cfg => true,                        // optional: switch it on/off from config
+  run({ now, state, cfg, power, text, alert, log, db }) {
+    if (power.percent !== null && power.percent < 15) alert('low-battery', 'battery under 15%.')
+  },
+} satisfies Check
+```
+
+Checks run every 30 seconds, in `order`, each isolated so a crash in one can't
+stop the others. Set `intervalMs` to give a check its own timer. `state` is saved
+between runs, so a check can keep its own keys there. `alert` texts the admin at
+most once per cooldown, which defaults to 6 hours. `text` always sends. Shared
+helpers like `run`, `typeInto` and `screenList` are in `checks/helpers.ts`.
+
+### Add a setting
+
+Add it to the `Config` type and its default in `tools/config.ts`, and add
+validation to `validateConfig` if needed. Document it in `config.example.json`.
+Code reads it with `config()`, and shell scripts read it with
+`bun tools/config-get.ts some.key`.
 
 ## Development
 

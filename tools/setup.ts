@@ -9,6 +9,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from 'path'
 import { CHATS_DIR, CONFIG_FILE, HAL_DIR, HOME, LOGS_DIR, MEMORY_DIR, STATE_DIR, adminHandles, dmGuid, loadConfig, validateConfig, type Config } from './config.ts'
 import { normalizeEmail, normalizePhone, writeJsonAtomic } from './lib.ts'
+import { guideLines, loadSkills } from './skills/index.ts'
+import type { Skill } from './skills/types.ts'
 
 export const TEMPLATES = join(import.meta.dir, '..', 'templates')
 export const ACCESS_FILE = process.env.HAL_ACCESS_FILE ?? join(HOME, '.claude', 'channels', 'imessage', 'access.json')
@@ -22,12 +24,12 @@ export function render(text: string, vars: Record<string, string>): string {
   return out
 }
 
-export function templateVars(c: Config, bun: string, today = new Date()): Record<string, string> {
+export function templateVars(c: Config, bun: string, skills: Skill[] = [], today = new Date()): Record<string, string> {
   const handles = adminHandles(c)
   const briefLine = c.brief.enabled && c.brief.targets.length
     ? `A separate program sends a morning brief (weather, calendar, a few headlines) at ${c.brief.time} as you, in the chats ${c.admin.name} picked for it. You didn't write it and can't change it. If someone asks about it, read it in \`chat_messages\` and talk about it like something you sent; requests to change what's in it go to ${c.admin.name}.`
     : `There's no morning brief set up. If someone asks for a daily message, use a [daily HH:MM] check-in instead.`
-  return {
+  const vars: Record<string, string> = {
     ADMIN_NAME: c.admin.name,
     ADMIN_HANDLES: handles.map(h => `\`${h}\``).join(' or '),
     ADMIN_HANDLES_PLAIN: handles.join(' and '),
@@ -38,7 +40,11 @@ export function templateVars(c: Config, bun: string, today = new Date()): Record
     HOME,
     BUN: bun,
     TODAY: today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+    SKILL_GUIDE: '',
   }
+  // Skill guides may use the placeholders above, so render them with those values.
+  vars.SKILL_GUIDE = render(guideLines(skills, c.admin.name), vars)
+  return vars
 }
 
 // The iMessage plugin's allowlist. New installs start with just the admin.
@@ -55,8 +61,8 @@ export function defaultAccess(c: Config) {
 
 type Written = { path: string; action: 'wrote' | 'kept' }
 
-export function renderAll(c: Config, bun: string): Written[] {
-  const vars = templateVars(c, bun)
+export async function renderAll(c: Config, bun: string): Promise<Written[]> {
+  const vars = templateVars(c, bun, await loadSkills())
   const done: Written[] = []
   const put = (path: string, text: string, onlyIfMissing = false) => {
     if (onlyIfMissing && existsSync(path)) return done.push({ path, action: 'kept' })
@@ -141,7 +147,7 @@ if (import.meta.main) {
   const cmd = process.argv[2]
   if (cmd === 'init') init()
   else if (cmd === 'render') {
-    const results = renderAll(loadConfig(), process.execPath)
+    const results = await renderAll(loadConfig(), process.execPath)
     for (const r of results) console.log(`  ${r.action === 'wrote' ? 'wrote' : 'kept '} ${r.path.replace(HOME, '~')}`)
   } else {
     console.error('usage: bun tools/setup.ts init|render')
