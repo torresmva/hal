@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Makes sure Messages is running, with the typing helper loaded when config.typing
-# is on and the helper has been built. Run by hal-start.command and the watchdog.
+# Makes sure Messages is running, with Hal's helper loaded when
+# config.messagesHelper is on and the helper has been built. Run by hal-start.command and the watchdog.
 export PATH="$HOME/.bun/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-helper="$HOME/hal/helper/hal-typing.dylib"
+helper="$HOME/hal/helper/hal-helper.dylib"
 alive="$HOME/Library/Containers/com.apple.MobileSMS/Data/hal/state/typing/.alive"
 launched="$HOME/hal/state/typing-launched"
 want=0
-[[ -f "$helper" ]] && [[ "$(bun "$HOME/hal/tools/config-get.ts" typing.enabled 2>/dev/null)" == true ]] && want=1
+[[ -f "$helper" ]] && [[ "$(bun "$HOME/hal/tools/config-get.ts" messagesHelper.enabled 2>/dev/null)" == true ]] && want=1
 
 pid=$(/usr/bin/pgrep -x Messages | /usr/bin/head -1)
 if (( ! want )); then

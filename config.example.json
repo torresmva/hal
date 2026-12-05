@@ -69,8 +69,8 @@
     "chats": ["iMessage;-;+15555550100"]
   },
 
-  "typing": {
-    "_readme": "Optional, and only for a Mac that does nothing but run Hal: show the typing dots while Hal works on a text (README: Typing indicator). It needs System Integrity Protection and library validation turned off, so leave it off otherwise. It shows in one-to-one chats; Messages doesn't send typing in group chats.",
+  "messagesHelper": {
+    "_readme": "Optional, and only for a Mac that does nothing but run Hal: typing dots while Hal works, read receipts, tapbacks, and threaded replies (README: Messages helper). It needs System Integrity Protection and library validation turned off, so leave it off otherwise.",
     "enabled": false
   },
 

@@ -78,7 +78,7 @@ screen -S halbot -X quit     # restart Hal; the watchdog brings it back within a
 | `google` | Optional: drive times, places ("is it open?"), and weather lookups, plus Google Weather in the brief. |
 | `leaveBy` | Optional: automatic "leave by" texts for calendar events with a location, using live traffic. |
 | `files` | Optional: a per-chat file store and expense ledger. See "File store and expenses". |
-| `typing` | Optional, dedicated Macs only: show the typing dots while Hal works. See "Typing indicator". |
+| `messagesHelper` | Optional, dedicated Macs only: typing dots, read receipts, tapbacks, threaded replies. See "Messages helper". |
 | `network.pushNudge` | A workaround for routers that make incoming texts arrive late. Off by default. |
 
 To find a chat's id (for `gmail` or `brief`), look in `~/hal/logs/router.log`.
@@ -209,35 +209,48 @@ reads the page and reports the value, and the code decides whether it changed an
 keeps the history, so he only texts when something is different. Watches are per
 chat, always on, and need no setup.
 
-## Typing indicator
+## Messages helper
 
 Off by default, and it should stay off unless this Mac does nothing but run Hal.
 
-Apple gives no supported way to send the "typing…" dots. Messages itself can, so
-with `typing.enabled` Hal loads a small helper of its own (`helper/hal-typing.m`,
-about 130 lines) into Messages when it starts. macOS only allows that with two of
-its protections switched off:
+Four things a person does in Messages have no supported way in for a program:
+showing the "typing…" dots, marking a text read, reacting with a tapback, and
+answering one specific message as a threaded reply. Messages itself can do them, so
+with `messagesHelper.enabled` Hal loads a small library of its own
+(`helper/hal-helper.m`) into Messages when it starts. macOS only allows that with
+two of its protections switched off:
 
 1. Install Apple's Command Line Tools, to build the helper: `xcode-select --install`
 2. Turn off library validation:
    `sudo defaults write /Library/Preferences/com.apple.security.libraryvalidation.plist DisableLibraryValidation -bool true`
 3. Turn off System Integrity Protection. This needs someone at the Mac: boot into
    Recovery, open Utilities > Terminal, run `csrutil disable`, and restart.
-4. Set `typing.enabled` to `true` in `config.json`, run `./setup.sh`, and restart Hal.
+4. Set `messagesHelper.enabled` to `true` in `config.json`, run `./setup.sh`, and
+   restart Hal.
 
 **What you give up.** System Integrity Protection is what stops software on the Mac
 from changing system files and running code inside Apple's apps. With it off, a
 program that got onto this Mac could do more damage. That's a reasonable trade on a
 Mac that only runs Hal and holds nothing else, and a poor one on a Mac you also use
-for your own things. Hal works fully without the indicator.
+for your own things. Hal works fully without the helper.
 
-**How it behaves.** When a text reaches Hal, the dots show for 8 seconds, pause for
-3, and repeat while he works, then stop the moment he replies. He can't be left
-typing: the helper stops on its own if Hal's session dies, and never types for more
-than 10 minutes. It shows in one-to-one chats only: Messages on macOS 15
-does not send typing in group chats, whatever asks it to. The helper has no network access and only
-reads marker files Hal's own session writes. A macOS update can stop it working;
-Hal then simply runs without the dots.
+**What Hal gains.**
+- *Typing dots.* When a text reaches Hal, the dots show for 8 seconds, pause for 3,
+  and repeat while he works, then stop the moment he replies. He can't be left
+  typing: the helper stops on its own if Hal's session dies, never types for more
+  than 10 minutes, and switches off any typing nobody asked for. One-to-one chats
+  only: Messages on macOS 15 does not send typing in group chats.
+- *Read receipts.* A text shows as read when Hal picks it up, in one-to-one chats,
+  if read receipts are on in Messages' settings.
+- *Tapbacks.* The `react` tool puts a heart, thumbs up or down, "ha ha", "!!" or
+  "?" on a message, in any chat.
+- *Threaded replies.* The `reply_to` tool answers one specific message, which
+  keeps a busy group chat readable.
+
+The helper has no network access. It only reads small files that Hal's own programs
+write into a folder inside Messages' sandbox, and a chat session can only act on
+messages in its own conversation. A macOS update can stop it working; Hal then
+runs without these four things and says so if he tries to use one.
 
 ## Extending Hal
 

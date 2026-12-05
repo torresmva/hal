@@ -42,6 +42,9 @@ export function templateVars(c: Config, bun: string, skills: Skill[] = [], today
     BUN: bun,
     TODAY: today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
     SKILL_GUIDE: '',
+    REACT_LINE: c.messagesHelper.enabled
+      ? "You can react to a message with `react` and answer one specific message with `reply_to`. You can't edit a message once it's sent."
+      : "You can't react, edit, or thread messages.",
   }
   // Skill guides may use the placeholders above, so render them with those values.
   vars.SKILL_GUIDE = render(guideLines(skills, c.admin.name), vars)

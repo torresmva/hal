@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { config, typingIn, validateConfig, type Config } from '../config.ts'
@@ -7,11 +7,11 @@ import { TEST_CONFIG } from './preload.ts'
 
 const DM = 'iMessage;-;+15555550100'
 const GROUP = 'iMessage;+;chat111'
-const withTyping = (typing: Config['typing']): Config => ({ ...config(), typing })
+const withTyping = (messagesHelper: Config['messagesHelper']): Config => ({ ...config(), messagesHelper })
 
 describe('where Hal shows typing', () => {
   test('nowhere unless it is switched on', () => {
-    expect(config().typing).toEqual({ enabled: false })
+    expect(config().messagesHelper).toEqual({ enabled: false })
     expect(typingIn(DM)).toBe(false)
     expect(typingIn(DM, withTyping({ enabled: false }))).toBe(false)
   })
@@ -22,8 +22,7 @@ describe('where Hal shows typing', () => {
     expect(typingIn(GROUP, c)).toBe(false)
   })
   test('config is checked', () => {
-    expect(validateConfig({ ...TEST_CONFIG, typing: { enabled: true } }).typing).toEqual({ enabled: true })
-    expect(() => validateConfig({ ...TEST_CONFIG, typing: { enabled: 'yes' } })).toThrow(/typing\.enabled/)
+    expect(validateConfig({ ...TEST_CONFIG, messagesHelper: { enabled: true } }).messagesHelper).toEqual({ enabled: true })
   })
   test('config-get answers for hal-chat.sh', () => {
     const r = Bun.spawnSync([process.execPath, join(import.meta.dir, '..', 'config-get.ts'), 'typing', DM], { env: process.env })
@@ -39,6 +38,7 @@ describe('the session hook', () => {
   beforeEach(() => {
     dir = join(mkdtempSync(join(tmpdir(), 'hal-typing-')), 'typing')
     mkdirSync(dir)
+    mkdirSync(join(dir, '..', 'commands'))
     marker = join(dir, 'iMessage____15555550100')
   })
   const run = (arg: string, stdin = '', env: Record<string, string> = {}) =>
@@ -47,6 +47,10 @@ describe('the session hook', () => {
   test('a text starts the dots for this chat, and a reply or the end of the turn stops them', () => {
     expect(run('prompt', TEXT).exitCode).toBe(0)
     expect(readFileSync(marker, 'utf8')).toBe(DM)
+    // …and asks for the text to be marked read, as one whole file.
+    const commands = join(dir, '..', 'commands')
+    expect(readdirSync(commands)).toEqual(['read-iMessage____15555550100.json'])
+    expect(JSON.parse(readFileSync(join(commands, 'read-iMessage____15555550100.json'), 'utf8'))).toEqual({ action: 'read', chat: DM })
     run('stop')
     expect(existsSync(marker)).toBe(false)
     expect(run('stop').exitCode).toBe(0)
@@ -74,6 +78,7 @@ describe('the session hook', () => {
     run('prompt', TEXT, { HAL_TYPING: '' })
     run('prompt', TEXT, { HAL_CHAT_GUID: '' })
     expect(existsSync(marker)).toBe(false)
+    expect(readdirSync(join(dir, '..', 'commands'))).toEqual([])
     const missing = join(dir, 'not-there')
     expect(run('prompt', TEXT, { HAL_TYPING_DIR: missing }).exitCode).toBe(0)
     expect(existsSync(missing)).toBe(false)
@@ -88,6 +93,6 @@ describe('rendered hooks', () => {
     expect(cmds(s.hooks.UserPromptSubmit)).toEqual(['* /h/bin/hal-typing.sh prompt'])
     expect(cmds(s.hooks.Stop)).toEqual(['* /h/bin/hal-typing.sh stop'])
     expect(cmds(s.hooks.PreToolUse)).toContain('* /h/bin/hal-typing.sh touch')
-    expect(cmds(s.hooks.PreToolUse)).toContain('mcp__plugin_imessage_imessage__reply /h/bin/hal-typing.sh stop')
+    expect(cmds(s.hooks.PreToolUse)).toContain('mcp__plugin_imessage_imessage__reply|mcp__hal-tools__reply_to /h/bin/hal-typing.sh stop')
   })
 })

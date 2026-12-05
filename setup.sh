@@ -89,14 +89,14 @@ else
 fi
 (cd "$plugin_dir" && bun install >/dev/null 2>&1)
 
-step "Typing indicator (optional)"
-if [[ "$(bun tools/config-get.ts typing.enabled)" != true ]]; then
-  ok "off (config.typing.enabled)"
+step "Messages helper (optional)"
+if [[ "$(bun tools/config-get.ts messagesHelper.enabled)" != true ]]; then
+  ok "off (config.messagesHelper.enabled)"
 elif ! command -v clang >/dev/null || ! xcode-select -p >/dev/null 2>&1; then
-  warn "typing is on in config.json but Apple's Command Line Tools aren't installed (xcode-select --install); skipping."
+  warn "messagesHelper is on in config.json but Apple's Command Line Tools aren't installed (xcode-select --install); skipping."
 else
-  ./helper/build.sh >/dev/null && ok "helper built" || warn "the typing helper did not build; Hal will run without the indicator."
-  csrutil status | grep -q disabled || warn "System Integrity Protection is on, so Messages will ignore the helper. See README: Typing indicator."
+  ./helper/build.sh >/dev/null && ok "helper built" || warn "the helper did not build; Hal will run without typing dots, reactions, and threaded replies."
+  csrutil status | grep -q disabled || warn "System Integrity Protection is on, so Messages will ignore the helper. See README: Messages helper."
 fi
 
 step "Picture model (optional)"

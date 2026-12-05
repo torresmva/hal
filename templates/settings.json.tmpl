@@ -43,7 +43,7 @@
         ]
       },
       { "hooks": [{ "type": "command", "command": "{{HAL_DIR}}/bin/hal-typing.sh touch", "timeout": 5 }] },
-      { "matcher": "mcp__plugin_imessage_imessage__reply", "hooks": [{ "type": "command", "command": "{{HAL_DIR}}/bin/hal-typing.sh stop", "timeout": 5 }] }
+      { "matcher": "mcp__plugin_imessage_imessage__reply|mcp__hal-tools__reply_to", "hooks": [{ "type": "command", "command": "{{HAL_DIR}}/bin/hal-typing.sh stop", "timeout": 5 }] }
     ],
     "PostToolUse": [
       {

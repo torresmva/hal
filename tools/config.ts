@@ -33,10 +33,10 @@ export type Config = {
   // A file store and expense ledger, files/ in each chat's own folder, so stores never
   // cross between chats. chats lists where the tools work; empty means every chat.
   files: { enabled: boolean; chats: string[] }
-  // Show "typing…" in a chat while Hal works on a text. Off unless you turn it on,
-  // because it needs macOS protections switched off (README: Typing indicator).
-  // One-to-one chats only: Messages doesn't send typing in group chats.
-  typing: { enabled: boolean }
+  // A helper of Hal's own loaded into Messages: typing dots while he works, read
+  // receipts, tapbacks, and threaded replies. Off unless you turn it on, because it
+  // needs macOS protections switched off (README: Messages helper).
+  messagesHelper: { enabled: boolean }
 }
 
 export const HOME = process.env.HAL_HOME ?? homedir()
@@ -68,7 +68,7 @@ const DEFAULTS = {
   google: { enabled: false, homeAddress: '', chats: [] },
   leaveBy: { enabled: false, minutesBefore: 15, chat: '', members: [] },
   files: { enabled: false, chats: [] as string[] },
-  typing: { enabled: false },
+  messagesHelper: { enabled: false },
 }
 
 export function validateConfig(raw: unknown): Config {
@@ -110,8 +110,8 @@ export function validateConfig(raw: unknown): Config {
   }
   const files = { ...DEFAULTS.files, ...(c.files ?? {}) }
   if (!Array.isArray(files.chats) || files.chats.some(g => typeof g !== 'string' || !g)) problems.push('files.chats must be a list of chat ids')
-  const typing = { enabled: c.typing?.enabled === true }
-  if (c.typing?.enabled !== undefined && typeof c.typing.enabled !== 'boolean') problems.push('typing.enabled must be true or false')
+  const messagesHelper = { enabled: c.messagesHelper?.enabled === true }
+  if (c.messagesHelper?.enabled !== undefined && typeof c.messagesHelper.enabled !== 'boolean') problems.push('messagesHelper.enabled must be true or false')
   if (problems.length) throw new Error(`${CONFIG_FILE}: ${problems.join('; ')}`)
   return {
     admin: { name: c.admin!.name, phone: c.admin!.phone, email: c.admin!.email?.toLowerCase() || undefined },
@@ -126,7 +126,7 @@ export function validateConfig(raw: unknown): Config {
     google,
     leaveBy,
     files,
-    typing,
+    messagesHelper,
   }
 }
 
@@ -145,9 +145,14 @@ export function setConfigForTests(c: Config | null): void {
   cached = c
 }
 
-// Whether Hal shows the typing indicator in this chat: one-to-one chats only.
-// Messages (checked on macOS 15) refuses to send typing in a group chat.
-export const typingIn = (guid: string, c: Config = config()) => c.typing.enabled && guid.includes(';-;')
+// Whether Hal shows the typing indicator and read receipts in this chat: one-to-one
+// chats only. Messages (checked on macOS 15) refuses to send typing in a group
+// chat, and groups don't show read receipts.
+export const typingIn = (guid: string, c: Config = config()) => c.messagesHelper.enabled && guid.includes(';-;')
+
+// Where the helper inside Messages looks for work. Messages is sandboxed, so this
+// is inside its container: typing/ holds the markers, commands/ the one-off actions.
+export const HELPER_DIR = process.env.HAL_HELPER_DIR ?? join(HOME, 'Library', 'Containers', 'com.apple.MobileSMS', 'Data', 'hal', 'state')
 
 export const adminHandles = (c = config()) => [c.admin.phone, c.admin.email].filter((h): h is string => !!h).map(h => h.toLowerCase())
 export const isAdminHandle = (handle: string, c = config()) => adminHandles(c).includes(handle.toLowerCase())
