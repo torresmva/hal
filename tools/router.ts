@@ -70,11 +70,14 @@ function reconcile(): void {
   const desired = desiredChats()
   const running = new Set(runningSessions())
   const wanted = new Set<string>()
+  // One new session per pass (every 5 s). Sessions launched in the same second all
+  // run the iMessage plugin's install step at once, and then none of them connects.
+  let started = false
   for (const guid of desired) {
     const slug = slugOf(guid)
     const name = PREFIX + slug
     wanted.add(name)
-    if (running.has(name)) continue
+    if (running.has(name) || started) continue
     const admin = ADMIN_DMS.has(guid.toLowerCase()) || ADMIN_DMS.has(guid)
     prepare(guid, slug, admin)
     log(`starting ${name}`)
@@ -82,6 +85,7 @@ function reconcile(): void {
       '-U', '-dmS', name, join(HAL_DIR, 'bin', 'hal-chat.sh'), slug, guid, admin ? 'true' : 'false',
       guid === ADMIN_NUMBER_DM ? 'admin' : 'chat',
     ])
+    started = true
   }
   for (const name of running) {
     if (!wanted.has(name)) {

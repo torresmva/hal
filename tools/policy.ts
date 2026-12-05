@@ -44,6 +44,7 @@ export function permissionsFor(slug: string, admin: boolean, c: Config = config(
       'Edit(~/.claude/**)',
       'Read(~/hal/state/**)',
       'Read(~/hal/logs/**)',
+      'Read(~/hal/patches/**)',
       'Read(~/hal/config.json)',
       'Read(~/hal/admin-prompt.md)',
       'Edit(~/hal/CLAUDE.md)',

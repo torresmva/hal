@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { rmSync } from 'fs'
+import { mkdirSync, rmSync, writeFileSync } from 'fs'
+import { dirname } from 'path'
 import { setConfigForTests, validateConfig } from '../config.ts'
 import { describePlace, REQUESTS_FILE, remindToLeave, weatherEmoji } from '../google.ts'
 import { checkLeaveBy, fromCalendar, needsLookup, nudgeFor, type Candidate, type LeaveState } from '../leaveby.ts'
@@ -89,6 +90,24 @@ describe('checkLeaveBy', () => {
     const sent: string[] = []
     await run({ estimates: {}, fired: {} }, '14:21', sent, false)
     expect(sent).toEqual([])
+  })
+
+  test('a reminder someone asked for is held to the same rule in the leave-by chat, and only there', async () => {
+    const DM = 'iMessage;-;+15555550100'
+    const request = (chat: string) => ({ chat, title: 'the gym', destination: 'Gym', arriveAt: at('15:00'), created: at('12:00') })
+    mkdirSync(dirname(REQUESTS_FILE), { recursive: true })
+    writeFileSync(REQUESTS_FILE, JSON.stringify({ a: request(FAMILY), b: request(DM) }))
+    try {
+      const changed: string[] = []
+      await run({ estimates: {}, fired: {} }, '14:36', changed, false)
+      expect(changed.filter(s => s.includes('the gym')).map(s => s.split(': ')[0])).toEqual([DM])
+      writeFileSync(REQUESTS_FILE, JSON.stringify({ a: request(FAMILY), b: request(DM) }))
+      const same: string[] = []
+      await run({ estimates: {}, fired: {} }, '14:36', same, true)
+      expect(same.filter(s => s.includes('the gym')).map(s => s.split(': ')[0]).sort()).toEqual([DM, FAMILY].sort())
+    } finally {
+      rmSync(REQUESTS_FILE, { force: true })
+    }
   })
 })
 

@@ -5,7 +5,8 @@ import { homedir } from 'os'
 import { join } from 'path'
 
 export type BriefTarget = { label: string; guid: string; members: string[] }
-export type City = { name: string; emoji: string; lat: number; lon: number; tz: string }
+// shrug: optional words for when the weather won't load (default "Look out a window.").
+export type City = { name: string; emoji: string; lat: number; lon: number; tz: string; shrug?: string }
 
 export type Config = {
   admin: { name: string; phone: string; email?: string }

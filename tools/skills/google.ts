@@ -58,7 +58,7 @@ export default [
       },
       required: ['query'],
     },
-    guide: '"is X open", phone numbers, hours, "find a … near …". Prefer it over web search for those.',
+    guide: 'look up a business: open now, today\'s hours, phone, address, rating, near home unless they name a place ("is X open", "what\'s the number for", "find a … near …"). Prefer it over web search for those.',
     run: args => findPlace(args),
   },
   {
@@ -72,7 +72,7 @@ export default [
         when: { type: 'string', enum: ['now', 'hourly', 'tomorrow', 'week'] },
       },
     },
-    guide: 'weather now, by the hour, tomorrow, or for the week, here or anywhere. Prefer it over web search for weather.',
+    guide: 'weather now, the next 12 hours, tomorrow, or the week, near home unless they name a place ("will it rain"). Prefer it over web search for weather.',
     run: args => weather(args),
   },
 ] satisfies Skill[]

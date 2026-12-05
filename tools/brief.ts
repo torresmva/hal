@@ -338,7 +338,7 @@ async function main(): Promise<void> {
   const [weathers, cal, story] = await Promise.all([
     Promise.all(CITIES.map((c, i) => weather(c, seed + 2 * i).catch((e) => {
       log(`weather ${c.name} failed: ${e}`)
-      return { name: c.name, line: `${c.emoji} ${c.name}\nThe weather service is not answering. Look out a window.` }
+      return { name: c.name, line: `${c.emoji} ${c.name}\nThe weather service is not answering. ${c.shrug?.trim() || 'Look out a window.'}` }
     }))),
     calendar(today, seed).catch((e) => { log(`calendar failed: ${e}`); return '📅 Today\nThe calendar would not load this morning.' }),
     news(),

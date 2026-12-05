@@ -14,6 +14,7 @@ describe('permissionsFor', () => {
       expect(p.deny).toContain('Bash')
       expect(p.deny).toContain('Read(~/.claude/**)')
       expect(p.deny).toContain('Read(~/hal/config.json)')
+      expect(p.deny).toContain('Read(~/hal/patches/**)')
       expect(p.deny).toContain('Read(~/Library/**)')
       expect(p.deny).toContain('Edit(~/hal/tools/**)')
       expect(p.allow).not.toContain('Bash')

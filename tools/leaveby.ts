@@ -117,7 +117,7 @@ export async function checkLeaveBy(state: LeaveState, log: (s: string) => void, 
       const text = nudgeFor(c, est, now, beforeMs, cfg.timezone)
       if (!text) continue
       state.fired[c.key] = now
-      if (!c.requestKey && !members(c.chat, cfg.leaveBy.members)) {
+      if ((!c.requestKey || c.chat === cfg.leaveBy.chat) && !members(c.chat, cfg.leaveBy.members)) {
         log(`leave-by: NOT sent, ${c.chat} members are not exactly leaveBy.members (${c.key})`)
         continue
       }
